@@ -19,8 +19,9 @@ const sorts = [
 
 function sortProducts(list: Product[], sort: string) {
   const next = [...list];
-  if (sort === "price-asc") return next.sort((a, b) => a.priceFils - b.priceFils);
-  if (sort === "price-desc") return next.sort((a, b) => b.priceFils - a.priceFils);
+  const amount = (product: Product) => product.priceFils ?? Number.POSITIVE_INFINITY;
+  if (sort === "price-asc") return next.sort((a, b) => amount(a) - amount(b));
+  if (sort === "price-desc") return next.sort((a, b) => (b.priceFils ?? -1) - (a.priceFils ?? -1));
   if (sort === "newest") return next.sort((a, b) => Number(Boolean(b.isNew)) - Number(Boolean(a.isNew)));
   return next.sort((a, b) => Number(Boolean(b.isBestseller)) - Number(Boolean(a.isBestseller)) || a.name.localeCompare(b.name));
 }

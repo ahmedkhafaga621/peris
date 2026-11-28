@@ -4890,7 +4890,7 @@ async function listProducts() {
       slug: product.slug,
       sku: product.styleCode,
       name: product.name,
-      priceFils: product.basePriceFils,
+      priceFils: product.quoteRequired ? null : product.basePriceFils,
       compareAtFils: product.compareAtFils ?? undefined,
       collection: product.categories[0]?.category.slug ?? "casual-elegance",
       fabric: product.fabricDetails,

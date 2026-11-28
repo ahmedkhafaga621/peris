@@ -710,7 +710,7 @@ type StaffProduct = {
   position: string;
   description: string;
   fabric: string;
-  priceFils: number;
+  priceFils: number | null;
   compareAtFils: number | null;
   isPublished: boolean;
   isPlaceholder: boolean;
@@ -747,6 +747,10 @@ type PieceDraft = {
 
 function previousPrice(fils: number | null) {
   return fils ? String(fils / 100) : "";
+}
+
+function draftPrice(fils: number | null) {
+  return fils == null ? "" : String(fils / 100);
 }
 
 function otherHouseCollection(slug: string) {
@@ -792,7 +796,7 @@ export function AdminProductsPage() {
       for (const product of list) {
         if (!next[product.id]) {
           next[product.id] = {
-            price: String(product.priceFils / 100),
+            price: draftPrice(product.priceFils),
             published: product.isPublished,
             compare: previousPrice(product.compareAtFils),
             description: product.description,
@@ -868,7 +872,16 @@ export function AdminProductsPage() {
             const description = createForm.description.trim();
             const fabric = createForm.fabric.trim();
             const alt = createForm.alt.trim();
-            const price = Number(createForm.price.trim());
+            const rawPrice = createForm.price.trim();
+            let priceFils: number | null = null;
+            if (rawPrice) {
+              const price = Number(rawPrice);
+              if (!Number.isInteger(price) || price < 1) {
+                setNote("Enter the price in whole dirhams.");
+                return;
+              }
+              priceFils = price * 100;
+            }
             if (name.length < 2) {
               setNote("Enter a name of at least 2 characters.");
               return;
@@ -877,10 +890,6 @@ export function AdminProductsPage() {
               setNote(
                 "Use a style code with letters, numbers, and hyphens only (2–40 characters).",
               );
-              return;
-            }
-            if (!Number.isInteger(price) || price < 1) {
-              setNote("Enter the price in whole dirhams.");
               return;
             }
             if (fabric.length < 2) {
@@ -912,7 +921,7 @@ export function AdminProductsPage() {
                 styleCode,
                 description,
                 fabric,
-                priceFils: price * 100,
+                priceFils,
                 collectionSlug: createForm.collectionSlug,
                 colorNames: createForm.colorNames,
                 images: createForm.images.map((image, index) => ({
@@ -980,8 +989,8 @@ export function AdminProductsPage() {
                 onChange={(event) =>
                   setCreateForm((current) => ({ ...current, price: event.target.value }))
                 }
-                required
               />
+              <span className="notice">Leave this blank to show the piece without a price.</span>
             </label>
             <label className="field">
               <span>Fabric line</span>
@@ -1212,7 +1221,7 @@ export function AdminProductsPage() {
         <tbody>
           {products.map((product) => {
             const draft = drafts[product.id] ?? {
-              price: String(product.priceFils / 100),
+              price: draftPrice(product.priceFils),
               published: product.isPublished,
               compare: previousPrice(product.compareAtFils),
               description: product.description,
@@ -1228,7 +1237,7 @@ export function AdminProductsPage() {
                   <details className="piece-details">
                   <summary className="piece-row-head">
                     <strong>{product.name}</strong>
-                    <span>{formatAed(product.priceFils)}</span>
+                    <span>{product.priceFils == null ? "On request" : formatAed(product.priceFils)}</span>
                     <span className="piece-row-status">
                       {product.isPublished ? "In the shop" : "Hidden"}
                     <button
@@ -1831,6 +1840,7 @@ export function AdminProductsPage() {
                     <input
                       inputMode="numeric"
                       value={draft.price}
+                      placeholder="Leave blank for no price"
                       onChange={(event) =>
                         setDrafts((current) => ({
                           ...current,
@@ -1862,10 +1872,15 @@ export function AdminProductsPage() {
                     className="btn btn-line"
                     disabled={saving === product.id}
                     onClick={() => {
-                      const amount = Number(draft.price);
-                      if (!Number.isInteger(amount) || amount < 1) {
-                        setNote("Enter the price in whole dirhams.");
-                        return;
+                      const rawPrice = draft.price.trim();
+                      let priceFils: number | null = null;
+                      if (rawPrice) {
+                        const amount = Number(rawPrice);
+                        if (!Number.isInteger(amount) || amount < 1) {
+                          setNote("Enter the price in whole dirhams.");
+                          return;
+                        }
+                        priceFils = amount * 100;
                       }
                       setSaving(product.id);
                       setNote("");
@@ -1874,7 +1889,7 @@ export function AdminProductsPage() {
                         {
                           method: "PATCH",
                           body: JSON.stringify({
-                            priceFils: amount * 100,
+                            priceFils,
                             isPublished: draft.published,
                           }),
                         },
@@ -1888,7 +1903,7 @@ export function AdminProductsPage() {
                           setDrafts((current) => ({
                             ...current,
                             [body.product.id]: {
-                              price: String(body.product.priceFils / 100),
+                              price: draftPrice(body.product.priceFils),
                               published: body.product.isPublished,
                               compare: previousPrice(
                                 body.product.compareAtFils,
@@ -1947,6 +1962,10 @@ export function AdminProductsPage() {
                           Number(trimmed) < 1)
                       ) {
                         setNote("Enter the previous price in whole dirhams.");
+                        return;
+                      }
+                      if (product.priceFils == null) {
+                        setNote("Set a selling price before a previous price.");
                         return;
                       }
                       if (

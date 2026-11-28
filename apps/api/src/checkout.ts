@@ -350,6 +350,8 @@ async function checkoutLines(req: Request, res: Response) {
     const product = item.variant.product;
     if (!product.isPublished)
       throw new HttpError(400, `${product.name} is no longer available.`);
+    if (product.quoteRequired)
+      throw new HttpError(400, `${product.name} has no price yet. Ask the house before ordering it.`);
     return {
       productId: product.id,
       variantId: item.variant.id,

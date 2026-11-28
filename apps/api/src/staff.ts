@@ -18,8 +18,10 @@ export const staffLoginSchema = z.object({
   password: z.string().min(1),
 });
 
+const sellingPriceSchema = z.number().int().min(100).max(5_000_000).nullable();
+
 const productUpdateSchema = z.object({
-  priceFils: z.number().int().min(100).max(5_000_000),
+  priceFils: sellingPriceSchema,
   isPublished: z.boolean(),
 });
 
@@ -243,7 +245,7 @@ const productCreateSchema = z.object({
     .regex(/^[A-Za-z0-9-]+$/),
   description: z.string().trim().min(8).max(800),
   fabric: z.string().trim().min(2).max(80),
-  priceFils: z.number().int().min(100).max(5_000_000),
+  priceFils: sellingPriceSchema.optional(),
   collectionSlug: z.enum(["casual-elegance", "evening-occasions"]),
   images: z.array(productImageInputSchema).min(1).max(24),
   colorNames: z.array(z.string().trim().min(1).max(40)).min(1).max(20),
@@ -296,8 +298,7 @@ export async function createStaffProduct(req: Request, res: Response) {
           : [],
   };
   const input = productCreateSchema.parse(normalized);
-  if (input.priceFils % 100 !== 0)
-    throw new HttpError(400, "Enter the price in whole dirhams.");
+  const selling = readSellingPrice(input.priceFils);
 
   const styleCode = input.styleCode.toUpperCase();
   const takenStyle = await prisma.product.findFirst({ where: { styleCode } });
@@ -356,7 +357,8 @@ export async function createStaffProduct(req: Request, res: Response) {
         styleCode,
         description: input.description,
         fabricDetails: input.fabric,
-        basePriceFils: input.priceFils,
+        basePriceFils: selling.basePriceFils,
+        quoteRequired: selling.quoteRequired,
         isPublished: input.isPublished,
         isNew: input.isNew,
         isBestseller: input.isBestseller,
@@ -479,6 +481,13 @@ function slugifyPiece(name: string) {
     .slice(0, 60);
 }
 
+function readSellingPrice(priceFils: number | null | undefined) {
+  if (priceFils == null) return { basePriceFils: 0, quoteRequired: true };
+  if (priceFils % 100 !== 0)
+    throw new HttpError(400, "Enter the price in whole dirhams.");
+  return { basePriceFils: priceFils, quoteRequired: false };
+}
+
 export async function updateStaffProduct(
   req: Request,
   res: Response,
@@ -487,13 +496,17 @@ export async function updateStaffProduct(
   const actor = await requireStaff(req, res, "products.write");
   if (!actor) return null;
   const input = productUpdateSchema.parse(req.body);
-  if (input.priceFils % 100 !== 0)
-    throw new HttpError(400, "Enter the price in whole dirhams.");
+  const selling = readSellingPrice(input.priceFils);
   const existing = await prisma.product.findUnique({ where: { id } });
   if (!existing) throw new HttpError(404, "That piece is not on the desk.");
   const product = await prisma.product.update({
     where: { id },
-    data: { basePriceFils: input.priceFils, isPublished: input.isPublished },
+    data: {
+      basePriceFils: selling.basePriceFils,
+      quoteRequired: selling.quoteRequired,
+      compareAtFils: selling.quoteRequired ? null : existing.compareAtFils,
+      isPublished: input.isPublished,
+    },
   });
   await prisma.auditLog.create({
     data: {
@@ -640,6 +653,8 @@ export async function updateStaffCompare(
   const input = compareSchema.parse(req.body);
   const existing = await prisma.product.findUnique({ where: { id } });
   if (!existing) throw new HttpError(404, "That piece is not on the desk.");
+  if (existing.quoteRequired && input.compareFils !== null)
+    throw new HttpError(400, "Set a selling price before a previous price.");
   if (input.compareFils !== null) {
     if (input.compareFils % 100 !== 0)
       throw new HttpError(400, "Enter the previous price in whole dirhams.");
@@ -10733,6 +10748,7 @@ function presentStaffProduct(product: {
   description: string;
   fabricDetails: string;
   basePriceFils: number;
+  quoteRequired?: boolean;
   compareAtFils: number | null;
   isPublished: boolean;
   isPlaceholder: boolean;
@@ -10786,7 +10802,7 @@ function presentStaffProduct(product: {
     position: primary?.position || "center",
     description: product.description,
     fabric: product.fabricDetails,
-    priceFils: product.basePriceFils,
+    priceFils: product.quoteRequired ? null : product.basePriceFils,
     compareAtFils: product.compareAtFils,
     isPublished: product.isPublished,
     isPlaceholder: product.isPlaceholder,

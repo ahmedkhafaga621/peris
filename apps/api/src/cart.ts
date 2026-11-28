@@ -160,6 +160,9 @@ async function resolveLines(lines: z.infer<typeof lineSchema>[]) {
     if (!product || !color || !size || !length) {
       throw new HttpError(400, "A piece in the bag is no longer available. Remove it and choose again.");
     }
+    if (product.quoteRequired) {
+      throw new HttpError(400, `${product.name} has no price yet. Ask the house before ordering it.`);
+    }
     const variants = await prisma.productVariant.findMany({
       where: { productId: product.id, colorId: color.id, sizeId: size.id, isActive: true },
     });

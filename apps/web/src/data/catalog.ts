@@ -18,7 +18,7 @@ export type Product = {
   slug: string;
   sku: string;
   name: string;
-  priceFils: number;
+  priceFils: number | null;
   compareAtFils?: number;
   collection: "casual-elegance" | "evening-occasions" | "bespoke-designs";
   fabric: string;

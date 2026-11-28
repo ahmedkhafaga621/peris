@@ -38,7 +38,7 @@ export function QuickView({ product, onClose }: QuickViewProps) {
     primaryImageForColor(product.images, selection.color) ?? product.images[0];
 
   function addToBag() {
-    if (!product || !selection?.size || !selection.lengthInches) {
+    if (!product || product.priceFils == null || !selection?.size || !selection.lengthInches) {
       setMessage("Choose a size and a length.");
       return;
     }
@@ -79,15 +79,21 @@ export function QuickView({ product, onClose }: QuickViewProps) {
             {product.name}
           </h2>
           <p className="price">
-            <span>{formatAed(product.priceFils)}</span>
-            {product.compareAtFils ? <s>{formatAed(product.compareAtFils)}</s> : null}
+            {product.priceFils == null ? (
+              <span>Price on request</span>
+            ) : (
+              <span>{formatAed(product.priceFils)}</span>
+            )}
+            {product.priceFils != null && product.compareAtFils ? <s>{formatAed(product.compareAtFils)}</s> : null}
           </p>
           <VariantPicker product={product} value={selection} onChange={setSelection} />
           {message ? <p className={message.startsWith("Added") ? "notice" : "field-error"}>{message}</p> : null}
           <div className="hero-actions">
+            {product.priceFils == null ? null : (
             <button type="button" className="btn btn-fill" onClick={addToBag}>
               Add to bag
             </button>
+            )}
             <Link to={`/product/${product.slug}`} className="btn btn-line" onClick={onClose}>
               View piece
             </Link>

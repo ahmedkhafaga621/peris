@@ -108,6 +108,8 @@ export function ProductPage() {
   const cartImage = primaryImageForColor(product.images, selection.color);
 
   function place(goToCart: boolean) {
+    const priceFils = product?.priceFils;
+    if (priceFils == null) return;
     if (!selection?.size || !selection.lengthInches) {
       setMessage("Choose a size and a length before adding this piece.");
       return;
@@ -127,7 +129,7 @@ export function ProductPage() {
       size: selection.size,
       lengthInches: selection.lengthInches,
       quantity: selection.quantity,
-      unitPriceFils: product!.priceFils,
+      unitPriceFils: priceFils,
     });
     setMessage(goToCart ? "Added. Your bag is ready." : "Added to your bag.");
     if (goToCart) navigate("/cart");
@@ -148,8 +150,12 @@ export function ProductPage() {
           <h1>{product.name}</h1>
           <p className="eyebrow">{skuLabel} {product.sku}</p>
           <p className="price">
-            <span>{formatAed(product.priceFils)}</span>
-            {product.compareAtFils ? (
+            {product.priceFils == null ? (
+              <span>Price on request</span>
+            ) : (
+              <span>{formatAed(product.priceFils)}</span>
+            )}
+            {product.priceFils != null && product.compareAtFils ? (
               <s>{formatAed(product.compareAtFils)}</s>
             ) : null}
           </p>
@@ -179,6 +185,9 @@ export function ProductPage() {
               {message}
             </p>
           ) : null}
+          {product.priceFils == null ? (
+            <p className="notice">This piece is shown without a price. Ask the house before ordering.</p>
+          ) : (
           <div className="hero-actions">
             <button
               type="button"
@@ -197,6 +206,7 @@ export function ProductPage() {
               Buy now
             </button>
           </div>
+          )}
           <button
             type="button"
             className="link-quiet"

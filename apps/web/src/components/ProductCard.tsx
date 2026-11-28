@@ -110,8 +110,12 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
           <Link to={`/product/${product.slug}`}>{product.name}</Link>
         </h3>
         <p className="price">
-          <span>{formatAed(product.priceFils)}</span>
-          {product.compareAtFils ? <s>{formatAed(product.compareAtFils)}</s> : null}
+          {product.priceFils == null ? (
+            <span>Price on request</span>
+          ) : (
+            <span>{formatAed(product.priceFils)}</span>
+          )}
+          {product.priceFils != null && product.compareAtFils ? <s>{formatAed(product.compareAtFils)}</s> : null}
         </p>
         <div className="swatches" aria-label="Available colors">
           {product.colors.map((color) => (
