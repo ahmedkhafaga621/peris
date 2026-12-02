@@ -79,9 +79,7 @@ export function QuickView({ product, onClose }: QuickViewProps) {
             {product.name}
           </h2>
           <p className="price">
-            {product.priceFils == null ? (
-              <span>Price on request</span>
-            ) : (
+            {product.priceFils == null ? null : (
               <span>{formatAed(product.priceFils)}</span>
             )}
             {product.priceFils != null && product.compareAtFils ? <s>{formatAed(product.compareAtFils)}</s> : null}

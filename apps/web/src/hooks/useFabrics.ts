@@ -12,7 +12,7 @@ const fabricPortraits = new Map<string, HouseFabric>([
     {
       name: "Crepe",
       description: "Light and fluid, with a soft fall.",
-      imageUrl: "/media/fabric-crepe.jpg",
+      imageUrl: "/media/hero-3.jpg",
     },
   ],
   [
@@ -20,7 +20,7 @@ const fabricPortraits = new Map<string, HouseFabric>([
     {
       name: "Nida",
       description: "Firm and smooth, holding a clean line.",
-      imageUrl: "/media/fabric-nida.jpg",
+      imageUrl: "/media/zahra-2.jpg",
     },
   ],
   [
@@ -28,7 +28,7 @@ const fabricPortraits = new Map<string, HouseFabric>([
     {
       name: "Silk blend",
       description: "A quiet sheen for evening.",
-      imageUrl: "/media/fabric-silk.jpg",
+      imageUrl: "/media/yasmin-2.jpg",
     },
   ],
   [
@@ -36,7 +36,7 @@ const fabricPortraits = new Map<string, HouseFabric>([
     {
       name: "Linen blend",
       description: "Dry and breathable for the day.",
-      imageUrl: "/media/fabric-linen.jpg",
+      imageUrl: "/media/hero-5.jpg",
     },
   ],
 ]);

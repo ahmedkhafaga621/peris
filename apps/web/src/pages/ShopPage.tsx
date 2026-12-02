@@ -27,7 +27,7 @@ function sortProducts(list: Product[], sort: string) {
 }
 
 export function ShopPage({ mode = "all" }: { mode?: "all" | "new" | "collection" | "index" }) {
-  const { openQuickView } = useOutletContext<StoreOutletContext>();
+  const { openQuickView, shopBanner } = useOutletContext<StoreOutletContext>();
   const productsQuery = useProductsQuery();
   const categoriesQuery = useCategoriesQuery();
   const catalog = useProducts();
@@ -79,7 +79,13 @@ export function ShopPage({ mode = "all" }: { mode?: "all" | "new" | "collection"
   }
 
   return (
-    <div className="wrap" style={{ paddingBottom: 80 }}>
+    <div style={{ paddingBottom: 80 }}>
+      {mode === "all" ? (
+        <div className="shop-banner">
+          <img src={shopBanner} alt="The PERIS boutique" />
+        </div>
+      ) : null}
+      <div className="wrap">
       <header className="page-intro">
         <p className="eyebrow">{mode === "index" ? abode : shopEyebrow}</p>
         <h1>{title}</h1>
@@ -157,6 +163,7 @@ export function ShopPage({ mode = "all" }: { mode?: "all" | "new" | "collection"
           </div>
         </>
       )}
+      </div>
     </div>
   );
 }

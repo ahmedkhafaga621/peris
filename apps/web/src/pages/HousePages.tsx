@@ -61,7 +61,7 @@ export function AboutPage() {
       </header>
       <div className="story">
         <img
-          src="/media/flowing.jpg"
+          src="/media/hero-1.jpg"
           alt={aboutAlt}
         />
         <div className="story-copy">

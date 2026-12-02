@@ -19,7 +19,11 @@ import { useMaps } from "@/hooks/useMaps";
 import { usePhone } from "@/hooks/usePhone";
 import { subscribeToNotes } from "@/lib/newsletter";
 
-export function Footer() {
+export function Footer({
+  footerLogo = "/brand/lamasat-logo.png",
+}: {
+  footerLogo?: string;
+}) {
   const hours = useHours();
   const address = useAddress();
   const phone = usePhone();
@@ -67,9 +71,9 @@ export function Footer() {
       <div className="wrap footer-grid">
         <div>
           <img
-            src="/brand/peris-ivory.png"
-            alt="PÉRIS"
-            style={{ height: 32 }}
+            src={footerLogo}
+            alt="Lamasat Jawhareya Ladies Tailoring"
+            className="footer-logo"
           />
           <p
             className="footer-muted"

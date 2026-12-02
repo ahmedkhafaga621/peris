@@ -24,6 +24,9 @@ type StoreSettings = {
   themeIvory: string;
   homeHero: string;
   homeStory: string;
+  shopBanner: string;
+  locationsImage: string;
+  footerLogo: string;
 };
 
 const emptySettings: StoreSettings = {
@@ -45,8 +48,11 @@ const emptySettings: StoreSettings = {
   storeOpen: true,
   themePrimary: "#751629",
   themeIvory: "#f8f7ee",
-  homeHero: "/media/flowing.jpg",
-  homeStory: "/media/floral.jpg",
+  homeHero: "/media/hero-1.jpg",
+  homeStory: "/media/hero-2.jpg",
+  shopBanner: "/media/shop-banner.png",
+  locationsImage: "/media/shop-interior.png",
+  footerLogo: "/brand/lamasat-logo.png",
 };
 
 export function AdminSettingsPage() {
@@ -150,6 +156,37 @@ export function AdminSettingsPage() {
               const next = { ...settings, homeStory: url };
               setSettings(next);
               saveSettings(next, "Homepage story saved.");
+            }}
+          />
+          <ImageUploadField
+            label="Shop page banner"
+            kind="brand"
+            value={settings.shopBanner}
+            onChange={(url) => {
+              const next = { ...settings, shopBanner: url };
+              setSettings(next);
+              saveSettings(next, "Shop banner saved.");
+            }}
+          />
+          <ImageUploadField
+            label="Locations section image"
+            kind="brand"
+            value={settings.locationsImage}
+            onChange={(url) => {
+              const next = { ...settings, locationsImage: url };
+              setSettings(next);
+              saveSettings(next, "Locations image saved.");
+            }}
+          />
+          <ImageUploadField
+            label="Footer logo"
+            kind="brand"
+            className="image-upload--logo"
+            value={settings.footerLogo}
+            onChange={(url) => {
+              const next = { ...settings, footerLogo: url };
+              setSettings(next);
+              saveSettings(next, "Footer logo saved.");
             }}
           />
           <label className="field">

@@ -23,7 +23,7 @@ const housePieces = [
     description:
       "A black floral jacquard abaya with two rows of gold buttons and a matching cuff. Cut for evening, with a sheila in the same cloth.",
     fabric: "Nida",
-    price: 168000,
+    price: 0,
     category: "evening-occasions",
     color: { name: "Black", hex: "#161616" },
     images: ["zahra-1.jpg", "zahra-2.jpg", "zahra-3.jpg", "zahra-4.jpg", "zahra-5.jpg"],
@@ -35,7 +35,7 @@ const housePieces = [
     description:
       "A black textured abaya traced in white piping along the neck, front, and cuff, closed with a single ornamental button.",
     fabric: "Nida",
-    price: 149000,
+    price: 0,
     category: "evening-occasions",
     color: { name: "Black", hex: "#161616" },
     images: ["lina-1.jpg", "lina-2.jpg", "lina-3.jpg"],
@@ -46,7 +46,7 @@ const housePieces = [
     name: "Hala Bead Abaya",
     description: "A black floral abaya finished with a beaded front edge and beaded cuffs, worn with a sheer sheila.",
     fabric: "Nida",
-    price: 158000,
+    price: 0,
     category: "evening-occasions",
     color: { name: "Black", hex: "#161616" },
     images: ["hala-1.jpg", "hala-2.jpg", "hala-3.jpg"],
@@ -58,7 +58,7 @@ const housePieces = [
     description:
       "An olive satin column with a quiet front opening and a small jewel at each cuff. A day piece with an evening hand.",
     fabric: "Silk blend",
-    price: 129000,
+    price: 0,
     category: "casual-elegance",
     color: { name: "Olive", hex: "#5e6554" },
     images: ["yasmin-1.jpg", "yasmin-2.jpg", "yasmin-3.jpg", "yasmin-4.jpg"],
@@ -86,6 +86,9 @@ for (const item of housePieces) {
       isPublished: true,
       isPlaceholder: false,
       isNew: true,
+      basePriceFils: item.price,
+      quoteRequired: true,
+      compareAtFils: null,
     },
     create: {
       slug: item.slug,
@@ -94,6 +97,7 @@ for (const item of housePieces) {
       description: item.description,
       fabricDetails: item.fabric,
       basePriceFils: item.price,
+      quoteRequired: true,
       isPublished: true,
       isNew: true,
       isPlaceholder: false,

@@ -17,6 +17,9 @@ type StorefrontSettings = {
   themeIvory: string;
   homeHero: string;
   homeStory: string;
+  shopBanner: string;
+  locationsImage: string;
+  footerLogo: string;
 };
 
 const defaultStorefrontSettings: StorefrontSettings = {
@@ -25,8 +28,11 @@ const defaultStorefrontSettings: StorefrontSettings = {
   email: "info@ljperis.com",
   themePrimary: "#751629",
   themeIvory: "#f8f7ee",
-  homeHero: "/media/flowing.jpg",
-  homeStory: "/media/floral.jpg",
+  homeHero: "/media/hero-1.jpg",
+  homeStory: "/media/hero-2.jpg",
+  shopBanner: "/media/shop-banner.png",
+  locationsImage: "/media/shop-interior.png",
+  footerLogo: "/brand/lamasat-logo.png",
 };
 
 export function StoreLayout() {
@@ -101,11 +107,13 @@ export function StoreLayout() {
               openQuickView: setQuickView,
               homeHero: settings.homeHero,
               homeStory: settings.homeStory,
+              shopBanner: settings.shopBanner,
+              locationsImage: settings.locationsImage,
             }}
           />
         )}
       </main>
-      <Footer />
+      <Footer footerLogo={settings.footerLogo} />
       <WhatsAppButton />
       <QuickView product={quickView} onClose={() => setQuickView(null)} />
     </>
@@ -116,4 +124,6 @@ export type StoreOutletContext = {
   openQuickView: (product: Product) => void;
   homeHero: string;
   homeStory: string;
+  shopBanner: string;
+  locationsImage: string;
 };

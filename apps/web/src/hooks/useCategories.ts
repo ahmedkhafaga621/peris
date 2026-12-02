@@ -40,10 +40,19 @@ async function fetchCategories(): Promise<HouseCollection[]> {
   });
 }
 
+const houseCollections = collections.map((collection) => ({
+  slug: collection.slug,
+  name: collection.name,
+  description: collection.description,
+  image: collection.image || undefined,
+  position: collection.position,
+}));
+
 export function useCategoriesQuery() {
   return useQuery({
     queryKey: ["categories"],
     queryFn: fetchCategories,
+    placeholderData: houseCollections,
     retry: 1,
     staleTime: 0,
     refetchOnMount: "always",
@@ -53,14 +62,6 @@ export function useCategoriesQuery() {
 export function useCategories() {
   const query = useCategoriesQuery();
   if (query.data) return query.data;
-  if (query.isError) {
-    return collections.map((collection) => ({
-      slug: collection.slug,
-      name: collection.name,
-      description: collection.description,
-      image: collection.image || undefined,
-      position: collection.position,
-    }));
-  }
-  return [];
+  if (query.isError) return houseCollections;
+  return houseCollections;
 }

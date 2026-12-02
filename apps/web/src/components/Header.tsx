@@ -30,6 +30,7 @@ export function Header({
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [scrolled, setScrolled] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const count = useCartCount();
@@ -39,6 +40,8 @@ export function Header({
   const searchHouse = useSearchHouse();
   const searchPieces = useSearchPieces();
   const searchSubmit = useSearchSubmit();
+  const overHero = location.pathname === "/" && !searchOpen && !scrolled;
+  const mark = overHero ? "/brand/peris-ivory.png" : logo;
 
   useEffect(() => {
     setMenuOpen(false);
@@ -50,13 +53,28 @@ export function Header({
     return () => document.body.classList.remove("nav-open");
   }, [menuOpen]);
 
+  useEffect(() => {
+    if (location.pathname !== "/") {
+      setScrolled(false);
+      return;
+    }
+    function onScroll() {
+      setScrolled(window.scrollY > 28);
+    }
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [location.pathname]);
+
   function submitSearch(event: FormEvent) {
     event.preventDefault();
     navigate(`/search?q=${encodeURIComponent(query.trim())}`);
   }
 
   return (
-    <header className="site-header">
+    <header
+      className={`site-header${overHero ? " site-header--over-hero" : ""}${location.pathname === "/" ? " site-header--home" : ""}`}
+    >
       <div className="wrap header-bar">
         <button
           type="button"
@@ -69,7 +87,7 @@ export function Header({
           <IconMenu />
         </button>
         <NavLink to="/" className="logo-link" aria-label={`${storeName} home`}>
-          <img src={logo} alt={storeName} />
+          <img src={mark} alt={storeName} />
         </NavLink>
         <nav className="desktop-nav" aria-label="Primary">
           {links.map((link) => (

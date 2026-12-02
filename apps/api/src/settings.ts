@@ -24,6 +24,9 @@ export type StoreSettings = {
   themeIvory: string;
   homeHero: string;
   homeStory: string;
+  shopBanner: string;
+  locationsImage: string;
+  footerLogo: string;
 };
 
 export const defaultStoreSettings: StoreSettings = {
@@ -45,8 +48,11 @@ export const defaultStoreSettings: StoreSettings = {
   storeOpen: true,
   themePrimary: "#751629",
   themeIvory: "#f8f7ee",
-  homeHero: "/media/flowing.jpg",
-  homeStory: "/media/floral.jpg",
+  homeHero: "/media/hero-1.jpg",
+  homeStory: "/media/hero-2.jpg",
+  shopBanner: "/media/shop-banner.png",
+  locationsImage: "/media/shop-interior.png",
+  footerLogo: "/brand/lamasat-logo.png",
 };
 
 function readString(value: unknown, fallback: string) {
@@ -220,6 +226,12 @@ export function normalizeStoreSettings(
     : base.themeIvory;
   base.homeHero = readImagePath(source.homeHero, base.homeHero);
   base.homeStory = readImagePath(source.homeStory, base.homeStory);
+  base.shopBanner = readImagePath(source.shopBanner, base.shopBanner);
+  base.locationsImage = readImagePath(
+    source.locationsImage,
+    base.locationsImage,
+  );
+  base.footerLogo = readImagePath(source.footerLogo, base.footerLogo);
 
   return base;
 }
@@ -247,6 +259,9 @@ export async function publicStorefrontSettings() {
     themeIvory: settings.themeIvory,
     homeHero: settings.homeHero,
     homeStory: settings.homeStory,
+    shopBanner: settings.shopBanner,
+    locationsImage: settings.locationsImage,
+    footerLogo: settings.footerLogo,
   };
 }
 

@@ -38,14 +38,14 @@ export const collections = [
     slug: "casual-elegance",
     name: "Casual Elegance",
     description: "Practical, comfortable, and effortlessly chic for your everyday wear.",
-    image: "/media/gray.jpg",
+    image: "/media/yasmin-1.jpg",
     position: "center top",
   },
   {
     slug: "evening-occasions",
     name: "Evening & Occasions",
     description: "Luxurious designs and exquisite embroidery to make you shine on your special nights.",
-    image: "/media/floral.jpg",
+    image: "/media/zahra-1.jpg",
     position: "center",
   },
   {
@@ -57,99 +57,86 @@ export const collections = [
   },
 ] as const;
 
-/**
- * Temporary studies for layout only. These are not PERIS campaign photographs.
- * Replace the files in public/media when the house archive is ready.
- * Credits: Abdul Raheem Kannath, Unsplash.
- */
+/** Local house catalog used when the API is offline. */
 export const products: Product[] = [
   {
-    id: "noor-column",
-    slug: "noor-column-abaya",
-    sku: "SAMPLE-NOOR",
-    name: "Noor Column Abaya",
-    priceFils: 89000,
-    collection: "casual-elegance",
-    fabric: "Sample crepe",
-    description:
-      "A quiet column with a deep opening and a long, unbroken line. This sample stands in for a PERIS day piece until the house photographs its own cloth.",
-    colors: [
-      { name: "Black", hex: "#161616" },
-      { name: "Sand", hex: "#cbbfa8" },
-    ],
-    images: [
-      {
-        src: "/media/flowing.jpg",
-        alt: "Placeholder study of a black column abaya against a burgundy curtain",
-        position: "center top",
-      },
-      {
-        src: "/media/floral.jpg",
-        alt: "Closer detail of embroidery and cloth for the Noor column study",
-        position: "center",
-      },
-    ],
-    isBestseller: true,
-    placeholder: true,
-  },
-  {
-    id: "layl-embroidery",
-    slug: "layl-embroidery-abaya",
-    sku: "SAMPLE-LAYL",
-    name: "Layl Embroidery Abaya",
-    priceFils: 168000,
-    compareAtFils: 189000,
+    id: "zahra-button",
+    slug: "zahra-button-abaya",
+    sku: "PR-ZAHRA",
+    name: "Zahra Button Abaya",
+    priceFils: null,
     collection: "evening-occasions",
-    fabric: "Sample nida",
+    fabric: "Nida",
     description:
-      "An evening neckline with floral embroidery and a lace cuff. The photograph is a placeholder detail, not a PERIS production garment.",
-    colors: [
-      { name: "Black", hex: "#161616" },
-      { name: "Burgundy", hex: "#751629" },
-    ],
+      "A black floral jacquard abaya with two rows of gold buttons and a matching cuff. Cut for evening, with a sheila in the same cloth.",
+    colors: [{ name: "Black", hex: "#161616" }],
     images: [
-      {
-        src: "/media/floral.jpg",
-        alt: "Placeholder study of black abaya embroidery and a lace cuff",
-        position: "center",
-      },
-      {
-        src: "/media/flowing.jpg",
-        alt: "Closer view of the Layl evening silhouette",
-        position: "center top",
-      },
+      { src: "/media/zahra-1.jpg", alt: "Zahra Button Abaya", position: "center top" },
+      { src: "/media/zahra-2.jpg", alt: "", position: "center" },
+      { src: "/media/zahra-3.jpg", alt: "", position: "center" },
+      { src: "/media/zahra-4.jpg", alt: "", position: "center" },
+      { src: "/media/zahra-5.jpg", alt: "", position: "center" },
     ],
     isBestseller: true,
-    placeholder: true,
+    placeholder: false,
   },
   {
-    id: "sahar-day",
-    slug: "sahar-day-abaya",
-    sku: "SAMPLE-SAHAR",
-    name: "Sahar Day Abaya",
-    priceFils: 76000,
-    collection: "casual-elegance",
-    fabric: "Sample linen blend",
+    id: "lina-piped",
+    slug: "lina-piped-abaya",
+    sku: "PR-LINA",
+    name: "Lina Piped Abaya",
+    priceFils: null,
+    collection: "evening-occasions",
+    fabric: "Nida",
     description:
-      "A lighter day silhouette with stitched cuffs. Shown here as a sample study while the PERIS day collection is being photographed.",
-    colors: [
-      { name: "Stone", hex: "#9aa3a8" },
-      { name: "Ivory", hex: "#f3efe4" },
-    ],
+      "A black textured abaya traced in white piping along the neck, front, and cuff, closed with a single ornamental button.",
+    colors: [{ name: "Black", hex: "#161616" }],
     images: [
-      {
-        src: "/media/gray.jpg",
-        alt: "Placeholder study of a gray day abaya",
-        position: "center top",
-      },
-      {
-        src: "/media/flowing.jpg",
-        alt: "Closer day silhouette study for Sahar",
-        position: "center",
-      },
+      { src: "/media/lina-1.jpg", alt: "Lina Piped Abaya", position: "center top" },
+      { src: "/media/lina-2.jpg", alt: "", position: "center" },
+      { src: "/media/lina-3.jpg", alt: "", position: "center" },
+    ],
+    isBestseller: true,
+    placeholder: false,
+  },
+  {
+    id: "hala-bead",
+    slug: "hala-bead-abaya",
+    sku: "PR-HALA",
+    name: "Hala Bead Abaya",
+    priceFils: null,
+    collection: "evening-occasions",
+    fabric: "Nida",
+    description:
+      "A black floral abaya finished with a beaded front edge and beaded cuffs, worn with a sheer sheila.",
+    colors: [{ name: "Black", hex: "#161616" }],
+    images: [
+      { src: "/media/hala-1.jpg", alt: "Hala Bead Abaya", position: "center top" },
+      { src: "/media/hala-2.jpg", alt: "", position: "center" },
+      { src: "/media/hala-3.jpg", alt: "", position: "center" },
     ],
     isNew: true,
-    placeholder: true,
+    placeholder: false,
+  },
+  {
+    id: "yasmin-column",
+    slug: "yasmin-column-abaya",
+    sku: "PR-YASMIN",
+    name: "Yasmin Column Abaya",
+    priceFils: null,
+    collection: "casual-elegance",
+    fabric: "Silk blend",
+    description:
+      "An olive satin column with a quiet front opening and a small jewel at each cuff. A day piece with an evening hand.",
+    colors: [{ name: "Olive", hex: "#5e6554" }],
+    images: [
+      { src: "/media/yasmin-1.jpg", alt: "Yasmin Column Abaya", position: "center top" },
+      { src: "/media/yasmin-2.jpg", alt: "", position: "center" },
+      { src: "/media/yasmin-3.jpg", alt: "", position: "center" },
+      { src: "/media/yasmin-4.jpg", alt: "", position: "center" },
+    ],
+    isNew: true,
+    placeholder: false,
   },
 ];
 

@@ -150,9 +150,7 @@ export function ProductPage() {
           <h1>{product.name}</h1>
           <p className="eyebrow">{skuLabel} {product.sku}</p>
           <p className="price">
-            {product.priceFils == null ? (
-              <span>Price on request</span>
-            ) : (
+            {product.priceFils == null ? null : (
               <span>{formatAed(product.priceFils)}</span>
             )}
             {product.priceFils != null && product.compareAtFils ? (

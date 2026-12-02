@@ -1,17 +1,18 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useOutletContext } from "react-router-dom";
+import { formatAed } from "@peris/shared";
 import { useCategories } from "@/hooks/useCategories";
 import { useFabrics } from "@/hooks/useFabrics";
 import { useProducts } from "@/hooks/useProducts";
 import { useReviews } from "@/hooks/useReviews";
-import { whatsappHref } from "@/data/site";
-import { useWhatsApp } from "@/hooks/useWhatsApp";
 import { useHeroAlt } from "@/hooks/useHeroAlt";
 import { useStoryAlt } from "@/hooks/useStoryAlt";
-import { useWhatsAppPrefill } from "@/hooks/useWhatsAppPrefill";
-import { IconFacebook, IconInstagram } from "@/components/Icons";
-import { useFacebook } from "@/hooks/useFacebook";
-import { useInstagram } from "@/hooks/useInstagram";
+import { useSellers } from "@/hooks/useSellers";
+import { usePieces } from "@/hooks/usePieces";
+import { useCollect } from "@/hooks/useCollect";
+import { useWays } from "@/hooks/useWays";
+import { useAbode } from "@/hooks/useAbode";
+import { useWhy } from "@/hooks/useWhy";
 import { useFitting } from "@/hooks/useFitting";
 import { usePrecision } from "@/hooks/usePrecision";
 import { useCraftsmanship } from "@/hooks/useCraftsmanship";
@@ -19,247 +20,227 @@ import { useDetail } from "@/hooks/useDetail";
 import { useHandpick } from "@/hooks/useHandpick";
 import { usePremium } from "@/hooks/usePremium";
 import { useTailoring } from "@/hooks/useTailoring";
-import { useHem } from "@/hooks/useHem";
-import { useSketch } from "@/hooks/useSketch";
-import { useDay } from "@/hooks/useDay";
-import { useNotes } from "@/hooks/useNotes";
-import { useList } from "@/hooks/useList";
-import { useWays } from "@/hooks/useWays";
-import { usePieces } from "@/hooks/usePieces";
-import { useFollow } from "@/hooks/useFollow";
-import { useCity } from "@/hooks/useCity";
-import { useCollect } from "@/hooks/useCollect";
-import { useCommission } from "@/hooks/useCommission";
-import { useSellers } from "@/hooks/useSellers";
 import { useDebut } from "@/hooks/useDebut";
-import { useAbode } from "@/hooks/useAbode";
-import { useWhy } from "@/hooks/useWhy";
-import { useReasonIndex } from "@/hooks/useReasonIndex";
-import { useSocial } from "@/hooks/useSocial";
-import { useTestimonials } from "@/hooks/useTestimonials";
-import { useCorrespondence } from "@/hooks/useCorrespondence";
-import { useReviewNote } from "@/hooks/useReviewNote";
-import { useInstagramLink } from "@/hooks/useInstagramLink";
-import { useFittingRoom } from "@/hooks/useFittingRoom";
+import { useHeading } from "@/hooks/useHeading";
+import { useHero } from "@/hooks/useHero";
+import { useIntro } from "@/hooks/useIntro";
+import { useStory } from "@/hooks/useStory";
 import { useExploreCta } from "@/hooks/useExploreCta";
-import { useChatCta } from "@/hooks/useChatCta";
 import { useBeginCta } from "@/hooks/useBeginCta";
 import { useViewEdit } from "@/hooks/useViewEdit";
 import { useViewPiece } from "@/hooks/useViewPiece";
 import { useReadStory } from "@/hooks/useReadStory";
+import { useNotes } from "@/hooks/useNotes";
+import { useList } from "@/hooks/useList";
+import { useCorrespondence } from "@/hooks/useCorrespondence";
 import { useEmailLabel } from "@/hooks/useEmailLabel";
 import { useSubscribeButton } from "@/hooks/useSubscribeButton";
 import { useListMessage } from "@/hooks/useListMessage";
 import { useEmailError } from "@/hooks/useEmailError";
-import { useHeading } from "@/hooks/useHeading";
-import { useHero } from "@/hooks/useHero";
-import { useIntro } from "@/hooks/useIntro";
 import { useSample } from "@/hooks/useSample";
-import { useStory } from "@/hooks/useStory";
+import { useHem } from "@/hooks/useHem";
+import { useSketch } from "@/hooks/useSketch";
+import { useDay } from "@/hooks/useDay";
+import { useTestimonials } from "@/hooks/useTestimonials";
+import { useFittingRoom } from "@/hooks/useFittingRoom";
+import { useReviewNote } from "@/hooks/useReviewNote";
+import { useAddress } from "@/hooks/useAddress";
+import { useHours } from "@/hooks/useHours";
+import { useMaps } from "@/hooks/useMaps";
+import { useWhatsApp } from "@/hooks/useWhatsApp";
+import { usePhone } from "@/hooks/usePhone";
+import { whatsappHref } from "@/data/site";
 import { subscribeToNotes } from "@/lib/newsletter";
 import { useSeo } from "@/lib/seo";
 import { ProductCard } from "@/components/ProductCard";
+import { IconBag } from "@/components/Icons";
+import type { Product } from "@/data/catalog";
 import type { StoreOutletContext } from "@/layouts/StoreLayout";
 
 const reasons = [
-  {
-    index: "01",
-    title: "Bespoke Tailoring",
-    copy: "Abayas custom-tailored to your exact measurements and unique taste with unparalleled precision.",
-  },
-  {
-    index: "02",
-    title: "Premium Fabrics",
-    copy: "We handpick the finest fabrics and threads from top-tier suppliers to ensure lasting comfort and an unforgettable look.",
-  },
-  {
-    index: "03",
-    title: "Master Craftsmanship",
-    copy: "Exceptional attention to detail, from the very first pattern cut to the final placement of our signature tag.",
-  },
+  { key: "tailoring" as const },
+  { key: "fabrics" as const },
+  { key: "craft" as const },
 ];
 
 export function HomePage() {
-  const { openQuickView, homeHero, homeStory } =
+  const { openQuickView, homeHero, homeStory, locationsImage } =
     useOutletContext<StoreOutletContext>();
   const catalog = useProducts();
   const published = useCategories();
   const fabrics = useFabrics();
-  const bespoke = published.find((collection) => collection.slug === "bespoke-designs");
+  const reviews = useReviews();
   const bestSellers = catalog.filter((product) => product.isBestseller);
   const newArrivals = catalog.filter((product) => product.isNew);
-  const reviews = useReviews();
-  const sample = useSample();
-  const hem = useHem();
-  const sketch = useSketch();
-  const day = useDay();
-  const ways = useWays();
-  const pieces = usePieces();
-  const follow = useFollow();
-  const city = useCity();
-  const collect = useCollect();
-  const commission = useCommission();
+  const featuredNew = newArrivals[0];
+  const panelItems = (bestSellers.length > 0 ? bestSellers : catalog).slice(0, 10);
+  const gridItems = (bestSellers.length > 0 ? bestSellers : catalog).slice(0, 8);
+  const arrivalItems = (newArrivals.length > 0 ? newArrivals : catalog).slice(0, 4);
+  const circleCollections = published.filter((collection) => collection.image);
+
   const sellers = useSellers();
-  const debut = useDebut();
+  const pieces = usePieces();
+  const collect = useCollect();
+  const ways = useWays();
   const abode = useAbode();
   const why = useWhy();
-  const reasonIndexes = [
-    useReasonIndex(1),
-    useReasonIndex(2),
-    useReasonIndex(3),
-  ];
-  const social = useSocial();
-  const testimonials = useTestimonials();
-  const reviewNote = useReviewNote();
-  const instagramLink = useInstagramLink();
-  const fittingRoom = useFittingRoom();
+  const fitting = useFitting();
+  const precision = usePrecision();
+  const craftsmanship = useCraftsmanship();
+  const detail = useDetail();
+  const handpick = useHandpick();
+  const premium = usePremium();
+  const tailoring = useTailoring();
+  const debut = useDebut();
+  const heading = useHeading();
+  const hero = useHero();
+  const intro = useIntro();
+  const story = useStory();
   const exploreCta = useExploreCta();
-  const chatCta = useChatCta();
   const beginCta = useBeginCta();
   const viewEdit = useViewEdit();
   const viewPiece = useViewPiece();
   const readStory = useReadStory();
-  const whatsapp = useWhatsApp();
-  const whatsAppPrefill = useWhatsAppPrefill();
   const heroAlt = useHeroAlt();
   const storyAlt = useStoryAlt();
-  const instagram = useInstagram();
-  const facebook = useFacebook();
-  const story = useStory();
-  const heading = useHeading();
-  const fitting = useFitting();
-  const tailoring = useTailoring();
-  const precision = usePrecision();
-  const premium = usePremium();
-  const handpick = useHandpick();
-  const craftsmanship = useCraftsmanship();
-  const detail = useDetail();
-  const hero = useHero();
-  const intro = useIntro();
-  const products = catalog;
+  const testimonials = useTestimonials();
+  const fittingRoom = useFittingRoom();
+  const sample = useSample();
+  const hem = useHem();
+  const sketch = useSketch();
+  const day = useDay();
+  const reviewNote = useReviewNote();
+  const address = useAddress();
+  const hours = useHours();
+  const maps = useMaps();
+  const whatsapp = useWhatsApp();
+  const phone = usePhone();
+
+  const reasonCopy = {
+    tailoring: { title: tailoring, body: precision },
+    fabrics: { title: premium, body: handpick },
+    craft: { title: craftsmanship, body: detail },
+  };
+
   useSeo(
     `PERIS — ${hero.replace(/\.$/, "")}`,
     "Welcome to PERIS, where the rich heritage of the Khaleeji Abaya meets contemporary sophistication.",
   );
-  const featuredNew = newArrivals[0];
+
+  const heroLines = hero.replace(/\.$/, "").split(/,\s*/);
+  const [heroReady, setHeroReady] = useState(false);
+  const pageRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const id = window.requestAnimationFrame(() => setHeroReady(true));
+    return () => window.cancelAnimationFrame(id);
+  }, []);
+
+  useEffect(() => {
+    const root = pageRef.current;
+    if (!root) return;
+    const nodes = Array.from(root.querySelectorAll<HTMLElement>("[data-reveal]"));
+    if (nodes.length === 0) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      nodes.forEach((node) => node.classList.add("is-in"));
+      return;
+    }
+
+    const revealIfVisible = (node: HTMLElement) => {
+      if (node.classList.contains("is-in")) return false;
+      const rect = node.getBoundingClientRect();
+      const view = window.innerHeight;
+      if (rect.top < view * 0.94 && rect.bottom > view * 0.06) {
+        node.classList.add("is-in");
+        return true;
+      }
+      return false;
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.classList.add("is-in");
+          observer.unobserve(entry.target);
+        }
+      },
+      { threshold: 0.08, rootMargin: "0px 0px -4% 0px" },
+    );
+
+    const scan = () => {
+      for (const node of nodes) {
+        if (revealIfVisible(node)) observer.unobserve(node);
+      }
+    };
+
+    nodes.forEach((node) => observer.observe(node));
+    scan();
+    window.addEventListener("scroll", scan, { passive: true });
+    window.addEventListener("resize", scan);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", scan);
+      window.removeEventListener("resize", scan);
+    };
+  }, [catalog.length, published.length, fabrics.length]);
 
   return (
-    <>
-      <section className="hero">
-        <div className="hero-copy">
-          <p className="eyebrow">{city}</p>
-          <h1 className="display">{hero}</h1>
-          <p className="lede">{intro}</p>
-          <div className="hero-actions">
-            <Link to="/collections" className="btn btn-fill">
-              {exploreCta}
-            </Link>
-            <a
-              className="btn btn-line"
-              href={whatsappHref(whatsAppPrefill, whatsapp)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {chatCta}
-            </a>
-          </div>
+    <div ref={pageRef}>
+      <section className={`home-hero${heroReady ? " is-ready" : ""}`}>
+        <div className="home-hero__bg" aria-hidden="true">
+          <img src={homeHero} alt="" />
         </div>
-        <div className="hero-media">
-          <img
-            src={homeHero}
-            alt={heroAlt}
-          />
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="wrap">
-          <div className="section-head">
-            <div>
-              <p className="eyebrow">{collect}</p>
-              <h2>{ways}</h2>
-            </div>
-          </div>
-          <div className="collection-grid">
-            {published
-              .filter((collection) => collection.image)
-              .map((collection) => (
-                <Link
-                  key={collection.slug}
-                  to={`/collections/${collection.slug}`}
-                  className="collection-tile"
+        <div className="home-hero__veil" aria-hidden="true" />
+        <div className="home-hero__inner">
+          <div className="home-hero__copy">
+            <p className="home-hero__brand">PERIS</p>
+            <h1 className="home-hero__title">
+              {heroLines.map((line, index) => (
+                <span
+                  key={line}
+                  className={`home-hero__line${index > 0 ? " home-hero__line--accent" : ""}`}
                 >
-                  <img
-                    src={collection.image}
-                    alt=""
-                    style={{ objectPosition: collection.position }}
-                  />
-                  <div className="collection-copy">
-                    <h3>{collection.name}</h3>
-                    <p>{collection.description}</p>
-                  </div>
-                </Link>
+                  <span>{line}{index < heroLines.length - 1 ? "," : "."}</span>
+                </span>
               ))}
-            {bespoke ? (
-              <Link
-                to="/bespoke"
-                className="collection-tile collection-bespoke"
-              >
-                <p className="eyebrow">{commission}</p>
-                <h3>{bespoke.name}</h3>
-                <p>{bespoke.description}</p>
-                <span className="link-quiet">{beginCta}</span>
+            </h1>
+            <p className="home-hero__text">{intro}</p>
+            <div className="home-hero__cta">
+              <Link to="/shop" className="home-hero__btn">
+                <span>{exploreCta}</span>
+                <span className="home-hero__btn-arrow" aria-hidden="true">
+                  →
+                </span>
               </Link>
-            ) : null}
+            </div>
           </div>
+
+          {panelItems.length > 0 ? (
+            <BestSellersPanel
+              title={sellers}
+              products={panelItems}
+              onQuickView={openQuickView}
+              ready={heroReady}
+            />
+          ) : null}
         </div>
+        <span className="sr-only">{heroAlt}</span>
       </section>
 
-      {fabrics.length > 0 ? (
-        <section className="section" style={{ paddingTop: 0 }}>
-          <div className="wrap">
-            <div className="section-head">
-              <div>
-                <p className="eyebrow">{premium}</p>
-                <h2>The cloth we cut</h2>
-              </div>
-              <Link to="/bespoke" className="link-quiet">
-                {beginCta}
-              </Link>
-            </div>
-            <p className="lede fabric-lede">{handpick}</p>
-            <div className="fabric-grid">
-              {fabrics.map((fabric) => (
-                <Link key={fabric.name} to="/bespoke" className="fabric-card">
-                  {fabric.imageUrl ? (
-                    <img src={fabric.imageUrl} alt="" />
-                  ) : (
-                    <span className="fabric-card__plain" aria-hidden="true" />
-                  )}
-                  <div className="fabric-card__copy">
-                    <h3>{fabric.name}</h3>
-                    {fabric.description ? <p>{fabric.description}</p> : null}
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
-      ) : null}
-
-      <section className="section" style={{ paddingTop: 0 }}>
+      <section className="section home-featured" data-reveal>
         <div className="wrap">
-          <div className="section-head">
+          <div className="home-section-head">
             <div>
-              <p className="eyebrow">{sellers}</p>
               <h2>{pieces}</h2>
+              <hr className="home-heading-line" />
             </div>
-            <Link to="/shop" className="link-quiet">
+            <Link to="/shop" className="home-browse">
               {viewEdit}
             </Link>
           </div>
           <div className="product-grid">
-            {bestSellers.map((product) => (
+            {gridItems.map((product) => (
               <ProductCard
                 key={product.id}
                 product={product}
@@ -270,130 +251,234 @@ export function HomePage() {
         </div>
       </section>
 
-      {featuredNew ? (
-        <section className="section" style={{ paddingTop: 0 }}>
-          <div className="wrap story">
-            <img
-              src={featuredNew.images[0].src}
-              alt={featuredNew.images[0].alt}
-              style={{ objectPosition: featuredNew.images[0].position }}
-            />
-            <div className="story-copy">
-              <p className="eyebrow">{debut}</p>
-              <h2 className="page-title">{featuredNew.name}</h2>
-              <p className="lede">{featuredNew.description}</p>
-              <Link to={`/product/${featuredNew.slug}`} className="link-quiet">
-                {viewPiece}
+      {circleCollections.length > 0 ? (
+        <section className="section home-circles" style={{ paddingTop: 0 }} data-reveal>
+          <div className="wrap">
+            <div className="home-section-head home-section-head--center">
+              <div>
+                <p className="eyebrow">{collect}</p>
+                <h2>{ways}</h2>
+                <hr className="home-heading-line home-heading-line--center" />
+              </div>
+            </div>
+            <div className="circle-grid">
+              {circleCollections.map((collection, index) => (
+                <Link
+                  key={collection.slug}
+                  to={`/collections/${collection.slug}`}
+                  className="circle-tile"
+                  style={{ "--i": index } as CSSProperties}
+                >
+                  <span className="circle-tile__media">
+                    <img
+                      src={collection.image}
+                      alt=""
+                      style={{ objectPosition: collection.position }}
+                    />
+                  </span>
+                  <span className="circle-tile__label">{collection.name}</span>
+                </Link>
+              ))}
+              <Link
+                to="/bespoke"
+                className="circle-tile circle-tile--solid"
+                style={{ "--i": circleCollections.length } as CSSProperties}
+              >
+                <span className="circle-tile__media" aria-hidden="true" />
+                <span className="circle-tile__label">{beginCta}</span>
               </Link>
             </div>
           </div>
         </section>
       ) : null}
 
-      <section className="section" style={{ background: "#f3f1e6" }}>
-        <div className="wrap story">
-          <img
-            src={homeStory}
-            alt={storyAlt}
-          />
-          <div className="story-copy">
+      {fabrics.length > 0 ? (
+        <section className="section home-circles" style={{ paddingTop: 0 }} data-reveal>
+          <div className="wrap">
+            <div className="home-section-head home-section-head--center">
+              <div>
+                <p className="eyebrow">{premium}</p>
+                <h2>Explore by fabric</h2>
+                <hr className="home-heading-line home-heading-line--center" />
+              </div>
+            </div>
+            <div className="circle-grid circle-grid--fabrics">
+              {fabrics.map((fabric, index) => (
+                <Link
+                  key={fabric.name}
+                  to="/bespoke"
+                  className="circle-tile"
+                  style={{ "--i": index } as CSSProperties}
+                >
+                  <span className="circle-tile__media">
+                    {fabric.imageUrl ? (
+                      <img src={fabric.imageUrl} alt="" />
+                    ) : (
+                      <span className="circle-tile__plain" />
+                    )}
+                  </span>
+                  <span className="circle-tile__label">{fabric.name}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {arrivalItems.length > 0 ? (
+        <section className="section" style={{ paddingTop: 0 }} data-reveal>
+          <div className="wrap">
+            <div className="home-section-head">
+              <div>
+                <h2>{debut}</h2>
+                <hr className="home-heading-line" />
+              </div>
+              <Link to="/new-arrivals" className="home-browse">
+                Browse
+              </Link>
+            </div>
+            <div className="product-grid">
+              {arrivalItems.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  onQuickView={openQuickView}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      <section className="section home-story" data-reveal>
+        <div className="wrap home-story__grid">
+          <div className="home-story__media">
+            <img src={homeStory} alt={storyAlt} className="home-story__img home-story__img--main" />
+            {featuredNew ? (
+              <img
+                src={featuredNew.images[0].src}
+                alt={featuredNew.images[0].alt}
+                className="home-story__img home-story__img--offset"
+                style={{ objectPosition: featuredNew.images[0].position }}
+              />
+            ) : null}
+          </div>
+          <div className="home-story__copy">
             <p className="eyebrow">{abode}</p>
             <h2 className="page-title">{heading}</h2>
             <p className="lede">{story}</p>
-            <Link to="/about" className="link-quiet">
-              {readStory}
-            </Link>
+            <div className="home-story__actions">
+              <Link to="/about" className="link-quiet">
+                {readStory}
+              </Link>
+              {featuredNew ? (
+                <Link to={`/product/${featuredNew.slug}`} className="link-quiet">
+                  {viewPiece}
+                </Link>
+              ) : null}
+            </div>
           </div>
         </div>
       </section>
 
-      <section className="section">
+      <section className="section" style={{ paddingTop: 0 }} data-reveal>
         <div className="wrap">
-          <div className="section-head">
+          <div className="home-section-head home-section-head--center">
             <div>
               <p className="eyebrow">{why}</p>
               <h2>{fitting}</h2>
+              <hr className="home-heading-line home-heading-line--center" />
             </div>
           </div>
-          <div className="reasons">
-            {reasons.map((reason, position) => (
-              <article key={reason.index} className="reason">
-                <p className="eyebrow">{reasonIndexes[position]}</p>
-                <strong>
-                  {reason.index === "01"
-                    ? tailoring
-                    : reason.index === "02"
-                      ? premium
-                      : craftsmanship}
-                </strong>
-                <p>
-                  {reason.index === "01"
-                    ? precision
-                    : reason.index === "02"
-                      ? handpick
-                      : detail}
-                </p>
-              </article>
-            ))}
+          <div className="home-reasons">
+            {reasons.map((reason, index) => {
+              const copy = reasonCopy[reason.key];
+              return (
+                <article
+                  key={reason.key}
+                  className="home-reason"
+                  style={{ "--i": index } as CSSProperties}
+                >
+                  <p className="eyebrow">0{index + 1}</p>
+                  <strong>{copy.title}</strong>
+                  <p>{copy.body}</p>
+                </article>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      <section className="section" style={{ paddingTop: 0 }}>
-        <div className="wrap">
-          <div className="section-head">
-            <div>
-              <p className="eyebrow">{social}</p>
-              <h2>{follow}</h2>
-            </div>
-            <div className="social-icons">
-              <a
-                href={instagram}
-                target="_blank"
-                rel="noreferrer"
-                aria-label="Instagram"
-              >
-                <IconInstagram />
-              </a>
-              <a
-                href={facebook}
-                target="_blank"
-                rel="noreferrer"
-                aria-label="Facebook"
-              >
-                <IconFacebook />
-              </a>
-              <a
-                className="link-quiet"
-                href={instagram}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {instagramLink}
-              </a>
-            </div>
-          </div>
-          <div className="instagram-grid">
-            {products.map((product) => (
-              <a
-                key={product.id}
-                href={instagram}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <img src={product.images[0].src} alt={product.images[0].alt} />
-              </a>
-            ))}
-          </div>
+      <section className="section home-trust" style={{ paddingTop: 0 }} data-reveal>
+        <div className="wrap home-trust__row">
+          <article>
+            <strong>Complimentary delivery</strong>
+            <p>Thoughtful dispatch across the UAE.</p>
+          </article>
+          <article>
+            <strong>Premium cloth</strong>
+            <p>Fabrics chosen for drape, comfort, and lasting wear.</p>
+          </article>
+          <article>
+            <strong>Hand-finished</strong>
+            <p>Precise stitching from first cut to final tag.</p>
+          </article>
         </div>
       </section>
 
-      <section className="section" style={{ paddingTop: 0 }}>
+      <section className="section home-locations" style={{ paddingTop: 0 }} data-reveal>
+        <div className="wrap home-locations__grid">
+          <div className="home-locations__info">
+            <p className="eyebrow">Our stores</p>
+            <h2>Locations & hours</h2>
+            <hr className="home-heading-line" />
+            <div className="home-locations__store">
+              <h3>{address}</h3>
+              <p>{hours}</p>
+              <a
+                className="home-locations__maps"
+                href={maps}
+                target="_blank"
+                rel="noreferrer"
+              >
+                View on Google Maps
+              </a>
+            </div>
+          </div>
+          <div className="home-locations__media">
+            <img
+              src={locationsImage}
+              alt="The PERIS boutique interior"
+            />
+          </div>
+        </div>
+        <div className="wrap home-locations__assist">
+          <h3>Need Assistance?</h3>
+          <p>
+            Not sure how to order? Our team is here to help. Reach out for
+            guidance or visit the boutique to explore the collection in person.
+          </p>
+          <a
+            className="home-locations__wa"
+            href={whatsappHref(
+              `Hello PERIS, I need help with an order. (${phone})`,
+              whatsapp,
+            )}
+            target="_blank"
+            rel="noreferrer"
+          >
+            WhatsApp PERIS: {phone}
+          </a>
+        </div>
+      </section>
+
+      <section className="section" style={{ paddingTop: 0 }} data-reveal>
         <div className="wrap">
-          <div className="section-head">
+          <div className="home-section-head">
             <div>
               <p className="eyebrow">{testimonials}</p>
               <h2>{reviews.length > 0 ? fittingRoom : sample}</h2>
+              <hr className="home-heading-line" />
             </div>
           </div>
           <div className="quotes">
@@ -416,10 +501,160 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="section" style={{ paddingTop: 0 }}>
+      <section className="section" style={{ paddingTop: 0 }} data-reveal>
         <NewsletterBand />
       </section>
-    </>
+    </div>
+  );
+}
+
+function BestSellersPanel({
+  title,
+  products,
+  onQuickView,
+  ready,
+}: {
+  title: string;
+  products: Product[];
+  onQuickView: (product: Product) => void;
+  ready: boolean;
+}) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const railRef = useRef<HTMLSpanElement>(null);
+  const [open, setOpen] = useState(true);
+  const [scrolled, setScrolled] = useState(false);
+  const [atEnd, setAtEnd] = useState(false);
+  const [overflowing, setOverflowing] = useState(false);
+
+  function syncScrollState() {
+    const node = listRef.current;
+    if (!node) return;
+    const max = node.scrollHeight - node.clientHeight;
+    const top = node.scrollTop;
+    setOverflowing(max > 8);
+    setScrolled(top > 8);
+    setAtEnd(max - top < 8);
+    if (railRef.current && max > 0) {
+      const thumb = Math.max(0.22, node.clientHeight / node.scrollHeight);
+      const progress = top / max;
+      railRef.current.style.height = `${thumb * 100}%`;
+      railRef.current.style.top = `${progress * (1 - thumb) * 100}%`;
+      railRef.current.style.transform = "none";
+    }
+  }
+
+  useEffect(() => {
+    syncScrollState();
+    const node = listRef.current;
+    if (!node) return;
+    const onScroll = () => syncScrollState();
+    node.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      node.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [products.length, open]);
+
+  function scrollBy(direction: 1 | -1) {
+    const node = listRef.current;
+    if (!node) return;
+    node.scrollBy({ top: direction * 148, behavior: "smooth" });
+  }
+
+  return (
+    <aside
+      className={`home-panel${ready ? " is-ready" : ""}${open ? "" : " is-collapsed"}${overflowing ? " is-overflowing" : ""}${scrolled ? " is-scrolled" : ""}${atEnd ? " is-at-end" : ""}`}
+    >
+      <div className="home-panel__head">
+        <div>
+          <p className="home-panel__kicker">{title}</p>
+        </div>
+        <button
+          type="button"
+          className="home-panel__toggle"
+          aria-expanded={open}
+          aria-label={open ? "Collapse best sellers" : "Expand best sellers"}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <span className="home-panel__chevron" aria-hidden="true" />
+        </button>
+      </div>
+
+      <div className="home-panel__stage">
+        <div>
+          <div className="home-panel__scroller">
+            <div className="home-panel__list" ref={listRef}>
+              {products.map((product, index) => {
+                const image = product.images[0];
+                return (
+                  <div
+                    key={product.id}
+                    className="home-panel__item"
+                    style={{ "--i": index } as CSSProperties}
+                  >
+                    <Link to={`/product/${product.slug}`} className="home-panel__thumb">
+                      {image ? (
+                        <img
+                          src={image.src}
+                          alt=""
+                          style={{ objectPosition: image.position }}
+                        />
+                      ) : null}
+                    </Link>
+                    <div className="home-panel__meta">
+                      <Link to={`/product/${product.slug}`} className="home-panel__title">
+                        <span>{product.name}</span>
+                      </Link>
+                      <p>
+                        {product.priceFils == null
+                          ? null
+                          : formatAed(product.priceFils)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="home-panel__add"
+                      aria-label={`Quick view ${product.name}`}
+                      onClick={() => onQuickView(product)}
+                    >
+                      <IconBag size={14} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="home-panel__rail" aria-hidden="true">
+              <span ref={railRef} />
+            </div>
+          </div>
+          <div className="home-panel__foot">
+            <Link to="/shop" className="home-panel__all">
+              View all
+              <span aria-hidden="true">→</span>
+            </Link>
+            <div className="home-panel__arrows">
+              <button
+                type="button"
+                className="home-panel__arrow"
+                aria-label="Scroll best sellers up"
+                onClick={() => scrollBy(-1)}
+              >
+                ˄
+              </button>
+              <button
+                type="button"
+                className="home-panel__arrow"
+                aria-label="Scroll best sellers down"
+                onClick={() => scrollBy(1)}
+              >
+                ˅
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
   );
 }
 
@@ -485,9 +720,7 @@ function HomeSubscribe() {
         />
       </label>
       {error ? <p className="field-error">{error}</p> : null}
-      {done ? (
-        <p>{listMessage}</p>
-      ) : null}
+      {done ? <p>{listMessage}</p> : null}
       <button
         type="submit"
         className="btn btn-fill"

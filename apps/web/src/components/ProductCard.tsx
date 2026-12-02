@@ -12,21 +12,14 @@ type ProductCardProps = {
 
 /** Alternate closer shots when a product only has one uploaded image. */
 const hoverFallback: Record<string, CatalogImage> = {
-  "/media/flowing.jpg": {
-    src: "/media/floral.jpg",
-    alt: "",
-    position: "center",
-  },
-  "/media/floral.jpg": {
-    src: "/media/flowing.jpg",
-    alt: "",
-    position: "center top",
-  },
-  "/media/gray.jpg": {
-    src: "/media/flowing.jpg",
-    alt: "",
-    position: "center",
-  },
+  "/media/zahra-1.jpg": { src: "/media/zahra-2.jpg", alt: "", position: "center" },
+  "/media/lina-1.jpg": { src: "/media/lina-2.jpg", alt: "", position: "center" },
+  "/media/hala-1.jpg": { src: "/media/hala-2.jpg", alt: "", position: "center" },
+  "/media/yasmin-1.jpg": { src: "/media/yasmin-2.jpg", alt: "", position: "center" },
+  "/media/hero-1.jpg": { src: "/media/hero-2.jpg", alt: "", position: "center" },
+  "/media/flowing.jpg": { src: "/media/floral.jpg", alt: "", position: "center" },
+  "/media/floral.jpg": { src: "/media/flowing.jpg", alt: "", position: "center top" },
+  "/media/gray.jpg": { src: "/media/hero-5.jpg", alt: "", position: "center" },
 };
 
 function cardImages(product: Product) {
@@ -110,9 +103,7 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
           <Link to={`/product/${product.slug}`}>{product.name}</Link>
         </h3>
         <p className="price">
-          {product.priceFils == null ? (
-            <span>Price on request</span>
-          ) : (
+          {product.priceFils == null ? null : (
             <span>{formatAed(product.priceFils)}</span>
           )}
           {product.priceFils != null && product.compareAtFils ? <s>{formatAed(product.compareAtFils)}</s> : null}
