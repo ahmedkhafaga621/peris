@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import { PrismaClient } from "@prisma/client";
+import { housePolicies } from "./housePolicies.js";
 
 const require = createRequire(import.meta.url);
 
@@ -154,6 +155,15 @@ const hidden = await prisma.product.updateMany({
 });
 if (hidden.count > 0) {
   console.log(`Hid ${hidden.count} sample pieces.`);
+}
+
+for (const [slug, title, body] of housePolicies) {
+  const existing = await prisma.cmsPage.findUnique({ where: { slug } });
+  if (existing) continue;
+  await prisma.cmsPage.create({
+    data: { slug, title, body, status: "PUBLISHED" },
+  });
+  console.log(`Created policy page ${slug}.`);
 }
 
 await prisma.$disconnect();

@@ -127,7 +127,16 @@ export function HomePage() {
     "Welcome to PERIS, where the rich heritage of the Khaleeji Abaya meets contemporary sophistication.",
   );
 
-  const heroLines = hero.replace(/\.$/, "").split(/,\s*/);
+  const heroLines = (() => {
+    const [lead, ...rest] = hero.replace(/\.$/, "").split(/,\s*/);
+    const lines = lead ? [lead] : [];
+    for (const part of rest) {
+      const words = part.trim().split(/\s+/).filter(Boolean);
+      if (words.length === 0) continue;
+      lines.push(...words);
+    }
+    return lines;
+  })();
   const [heroReady, setHeroReady] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
 
@@ -196,14 +205,26 @@ export function HomePage() {
           <div className="home-hero__copy">
             <p className="home-hero__brand">PERIS</p>
             <h1 className="home-hero__title">
-              {heroLines.map((line, index) => (
-                <span
-                  key={line}
-                  className={`home-hero__line${index > 0 ? " home-hero__line--accent" : ""}`}
-                >
-                  <span>{line}{index < heroLines.length - 1 ? "," : "."}</span>
-                </span>
-              ))}
+              {heroLines.map((line, index) => {
+                const isLast = index === heroLines.length - 1;
+                const needsComma = index === 0 && heroLines.length > 1;
+                return (
+                  <span
+                    key={`${line}-${index}`}
+                    className={`home-hero__line${index > 0 ? " home-hero__line--accent" : ""}`}
+                    style={
+                      index > 1
+                        ? { ["--home-line-delay" as string]: `${0.12 + (index - 1) * 0.08}s` }
+                        : undefined
+                    }
+                  >
+                    <span>
+                      {line}
+                      {needsComma ? "," : isLast ? "." : ""}
+                    </span>
+                  </span>
+                );
+              })}
             </h1>
             <p className="home-hero__text">{intro}</p>
             <div className="home-hero__cta">
@@ -443,6 +464,15 @@ export function HomePage() {
               >
                 View on Google Maps
               </a>
+              <div className="home-locations__map">
+                <iframe
+                  title="PERIS boutique on Google Maps"
+                  src={`https://www.google.com/maps?q=${encodeURIComponent(address)}&z=16&output=embed`}
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  allowFullScreen
+                />
+              </div>
             </div>
           </div>
           <div className="home-locations__media">

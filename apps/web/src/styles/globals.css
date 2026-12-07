@@ -560,27 +560,37 @@ body.nav-open .whatsapp-stack {
 
 .home-hero__title {
   margin: 0;
-  font-size: clamp(38px, 5.2vw, 76px);
-  line-height: 1.04;
-  letter-spacing: -0.025em;
+  max-width: 100%;
+  font-size: clamp(34px, 4.8vw, 76px);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
   font-weight: 400;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .home-hero__line {
   display: block;
   overflow: hidden;
-  padding-block: 0.04em;
+  padding-block: 0.12em;
+}
+
+.home-hero.is-ready .home-hero__line {
+  overflow: visible;
 }
 
 .home-hero__line > span {
-  display: block;
+  display: inline-block;
+  max-width: 100%;
+  padding-inline-end: 0.08em;
+  padding-block-end: 0.06em;
   transform: translateY(115%);
   transition: transform 1.05s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .home-hero__line--accent > span {
   color: var(--home-accent);
-  transition-delay: 0.12s;
+  transition-delay: var(--home-line-delay, 0.12s);
 }
 
 .home-hero.is-ready .home-hero__line > span {
@@ -1307,6 +1317,22 @@ body.nav-open .whatsapp-stack {
   padding-bottom: 2px;
 }
 
+.home-locations__map {
+  margin-top: 8px;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  background: var(--color-sand);
+  aspect-ratio: 4 / 3;
+}
+
+.home-locations__map iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
 .home-locations__media {
   overflow: hidden;
   background: var(--color-sand);
@@ -1979,19 +2005,30 @@ body.nav-open .whatsapp-stack {
   padding: 64px 0 28px;
 }
 
+.footer-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.footer-logo-row {
+  margin-top: 36px;
+  line-height: 0;
+}
+
 .footer-logo {
   display: block;
-  width: min(280px, 100%);
+  width: min(360px, 100%);
   height: auto;
-  max-height: 72px;
   object-fit: contain;
-  object-position: left center;
+  object-position: left bottom;
 }
 
 .footer-grid {
   display: grid;
   grid-template-columns: 1.3fr 1fr 1fr 1.2fr;
   gap: 32px;
+  align-items: start;
 }
 
 .site-footer a:hover {
@@ -2012,9 +2049,10 @@ body.nav-open .whatsapp-stack {
 .footer-base {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 16px;
   flex-wrap: wrap;
-  margin-top: 48px;
+  margin-top: 0;
   padding-top: 18px;
   border-top: 1px solid color-mix(in srgb, var(--color-ivory) 25%, transparent);
   font-size: 12px;
@@ -2977,7 +3015,7 @@ body.nav-open .whatsapp-stack {
   }
 
   .home-hero__title {
-    font-size: clamp(36px, 11vw, 52px);
+    font-size: clamp(32px, 9.5vw, 48px);
   }
 
   .home-section-head {
@@ -3111,6 +3149,14 @@ body.nav-open .whatsapp-stack {
     flex-direction: column;
     align-items: flex-start;
     gap: 18px;
+  }
+
+  .footer-logo-row {
+    margin-top: 28px;
+  }
+
+  .footer-logo {
+    width: min(300px, 100%);
   }
 
   .whatsapp-stack {

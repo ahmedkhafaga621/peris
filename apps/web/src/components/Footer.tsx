@@ -69,16 +69,8 @@ export function Footer({
   return (
     <footer className="site-footer">
       <div className="wrap footer-grid">
-        <div>
-          <img
-            src={footerLogo}
-            alt="Lamasat Jawhareya Ladies Tailoring"
-            className="footer-logo"
-          />
-          <p
-            className="footer-muted"
-            style={{ marginTop: 16, maxWidth: "28rem" }}
-          >
+        <div className="footer-brand">
+          <p className="footer-muted" style={{ maxWidth: "28rem" }}>
             {footer}
           </p>
         </div>
@@ -169,6 +161,13 @@ export function Footer({
           </form>
         </div>
       </div>
+      <div className="wrap footer-logo-row">
+        <img
+          src={footerLogo}
+          alt="Lamasat Jawhareya Ladies Tailoring"
+          className="footer-logo"
+        />
+      </div>
       <div className="wrap footer-base">
         <div className="pay-marks">
           <span className="pay-mark">
@@ -180,7 +179,6 @@ export function Footer({
               <circle cx="21" cy="10" r="8" fill="#f79e1b" />
               <path d="M16 4.2a8 8 0 0 1 0 11.6 8 8 0 0 1 0-11.6z" fill="#ff5f00" />
             </svg>
-       
           </span>
           <span className="pay-mark">
             <svg width="14" height="17" viewBox="0 0 16 20" aria-hidden="true">
@@ -189,7 +187,7 @@ export function Footer({
                 d="M13.1 10.6c0-2.2 1.8-3.2 1.9-3.3-1-1.5-2.6-1.7-3.2-1.7-1.3-.1-2.6.8-3.3.8-.7 0-1.7-.8-2.8-.7-1.4.1-2.7.8-3.4 2.1-1.5 2.6-.4 6.4 1 8.5.7 1 1.5 2.1 2.6 2.1 1 0 1.4-.7 2.7-.7s1.6.7 2.8.7 1.8-1 2.5-2c.8-1.2 1.1-2.3 1.1-2.4 0 0-2.1-.8-2.1-3.4zM11 4.3c.6-.7.9-1.7.8-2.7-.8.1-1.8.6-2.4 1.3-.5.6-1 1.6-.9 2.5.9.1 1.8-.4 2.5-1.1z"
               />
             </svg>
-             Pay
+            Pay
           </span>
           <span className="pay-mark">
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
@@ -198,7 +196,7 @@ export function Footer({
               <path fill="#FBBC05" d="M5.3 14.4A7.2 7.2 0 0 1 4.9 12c0-.8.1-1.6.4-2.4V6.6H1.3A12 12 0 0 0 0 12c0 1.9.5 3.8 1.3 5.4l4-3z" />
               <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.1 15.2 0 12 0 7.4 0 3.3 2.6 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z" />
             </svg>
-             Pay
+            Pay
           </span>
           <span className="pay-mark">
             <svg width="22" height="15" viewBox="0 0 24 16" aria-hidden="true">

@@ -182,9 +182,16 @@ if (mysqlUrl) {
       )) as { PrismaClient: new () => { category: { count(): Promise<number> }; $disconnect(): Promise<void> } };
       const probe = new generated.PrismaClient();
       try {
-        const categories = await probe.category.count();
-        if (categories === 0) {
-          console.log("Database has no categories. Seeding the catalog.");
+        const [categories, pages] = await Promise.all([
+          probe.category.count(),
+          probe.cmsPage.count(),
+        ]);
+        if (categories === 0 || pages === 0) {
+          console.log(
+            categories === 0
+              ? "Database has no categories. Seeding the catalog."
+              : "Database has no policy pages. Seeding the house copy.",
+          );
           runNode(packageFile("tsx", "dist/cli.mjs"), ["prisma/seed.ts"]);
         }
       } finally {
@@ -245,9 +252,16 @@ try {
   const { PrismaClient } = await import("@prisma/client");
   const probe = new PrismaClient();
   try {
-    const categories = await probe.category.count();
-    if (categories === 0) {
-      console.log("Database has no categories. Seeding the catalog.");
+    const [categories, pages] = await Promise.all([
+      probe.category.count(),
+      probe.cmsPage.count(),
+    ]);
+    if (categories === 0 || pages === 0) {
+      console.log(
+        categories === 0
+          ? "Database has no categories. Seeding the catalog."
+          : "Database has no policy pages. Seeding the house copy.",
+      );
       runNode(packageFile("tsx", "dist/cli.mjs"), ["prisma/seed.ts"]);
     }
   } finally {
