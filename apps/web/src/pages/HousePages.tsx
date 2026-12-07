@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { housePolicies } from "@/data/policies";
 import { bespokeSendWhatsAppMessage, phoneHref, whatsappHref } from "@/data/site";
 import {
   OrderReceipt,
@@ -822,7 +823,10 @@ export function PolicyPage() {
         if (!gone) setPage(next);
       })
       .catch(() => {
-        if (!gone) setMissing(true);
+        if (gone) return;
+        const fallback = housePolicies[slug];
+        if (fallback) setPage(fallback);
+        else setMissing(true);
       });
     return () => {
       gone = true;

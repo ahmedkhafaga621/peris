@@ -9,6 +9,7 @@ import { prisma } from "./db.js";
 import { fulfillmentLabel, nextSteps } from "./fulfillment.js";
 import { sendOrderShipped, sendOrderStatus } from "./mail/index.js";
 import { readCookie } from "./session.js";
+import { housePolicies } from "../prisma/housePolicies.js";
 
 const staffCookie = "peris_staff_refresh";
 const refreshDays = 30;
@@ -1997,8 +1998,30 @@ function presentStaffPage(page: {
   };
 }
 
+async function ensureHousePolicy(slug: string) {
+  const seed = housePolicies.find(([key]) => key === slug);
+  if (!seed) return null;
+  const [, title, body] = seed;
+  return prisma.cmsPage.upsert({
+    where: { slug },
+    create: { slug, title, body, status: "PUBLISHED" },
+    update: {},
+  });
+}
+
+async function ensureHousePolicies() {
+  for (const [slug, title, body] of housePolicies) {
+    await prisma.cmsPage.upsert({
+      where: { slug },
+      create: { slug, title, body, status: "PUBLISHED" },
+      update: {},
+    });
+  }
+}
+
 export async function publicPage(slug: string) {
-  const page = await prisma.cmsPage.findUnique({ where: { slug } });
+  let page = await prisma.cmsPage.findUnique({ where: { slug } });
+  if (!page) page = await ensureHousePolicy(slug);
   if (!page || page.status === "DRAFT")
     throw new HttpError(404, "This page is not in the house.");
   return { title: page.title, body: page.body };
@@ -2007,6 +2030,7 @@ export async function publicPage(slug: string) {
 export async function staffPages(req: Request, res: Response) {
   const actor = await requireStaff(req, res, "content.write");
   if (!actor) return null;
+  await ensureHousePolicies();
   const rows = await prisma.cmsPage.findMany();
   return rows
     .slice()
