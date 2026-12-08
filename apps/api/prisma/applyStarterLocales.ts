@@ -1,8 +1,11 @@
 import { createRequire } from "node:module";
 import { PrismaClient } from "@prisma/client";
 import {
+  starterCategoryLocales,
+  starterColorLocales,
   starterCopyLocales,
   starterPolicyLocales,
+  starterProductLocales,
 } from "./starterLocales.js";
 
 const require = createRequire(import.meta.url);
@@ -66,20 +69,67 @@ async function main() {
         ? current.line
         : undefined;
     if (!line) continue;
+    const existingAr =
+      typeof current.lineAr === "string" ? current.lineAr.trim() : "";
+    const existingRu =
+      typeof current.lineRu === "string" ? current.lineRu.trim() : "";
+    // Treat empty or English-duplicated locales as missing so production backfill works.
     const lineAr =
-      typeof current.lineAr === "string" && current.lineAr.trim()
-        ? current.lineAr
-        : locales.lineAr;
+      existingAr && existingAr !== line ? existingAr : locales.lineAr;
     const lineRu =
-      typeof current.lineRu === "string" && current.lineRu.trim()
-        ? current.lineRu
-        : locales.lineRu;
+      existingRu && existingRu !== line ? existingRu : locales.lineRu;
     await prisma.storeSetting.update({
       where: { key },
       data: { value: { ...current, line, lineAr, lineRu } },
     });
     console.log(`Copy locales: ${key}`);
   }
+
+  for (const [name, locales] of Object.entries(starterColorLocales)) {
+    const existing = await prisma.color.findUnique({ where: { name } });
+    if (!existing) continue;
+    if (existing.nameAr && existing.nameRu) continue;
+    await prisma.color.update({
+      where: { name },
+      data: {
+        nameAr: existing.nameAr || locales.nameAr,
+        nameRu: existing.nameRu || locales.nameRu,
+      },
+    });
+    console.log(`Color locales: ${name}`);
+  }
+
+  for (const [slug, locales] of Object.entries(starterCategoryLocales)) {
+    const existing = await prisma.category.findUnique({ where: { slug } });
+    if (!existing) continue;
+    await prisma.category.update({
+      where: { slug },
+      data: {
+        nameAr: existing.nameAr || locales.nameAr,
+        nameRu: existing.nameRu || locales.nameRu,
+        descriptionAr: existing.descriptionAr || locales.descriptionAr,
+        descriptionRu: existing.descriptionRu || locales.descriptionRu,
+      },
+    });
+    console.log(`Category locales: ${slug}`);
+  }
+
+  for (const [slug, locales] of Object.entries(starterProductLocales)) {
+    const existing = await prisma.product.findUnique({ where: { slug } });
+    if (!existing) continue;
+    await prisma.product.update({
+      where: { slug },
+      data: {
+        nameAr: existing.nameAr || locales.nameAr,
+        nameRu: existing.nameRu || locales.nameRu,
+        descriptionAr: existing.descriptionAr || locales.descriptionAr,
+        descriptionRu: existing.descriptionRu || locales.descriptionRu,
+      },
+    });
+    console.log(`Product locales: ${slug}`);
+  }
+
+  console.log("Starter locales applied.");
 }
 
 main()

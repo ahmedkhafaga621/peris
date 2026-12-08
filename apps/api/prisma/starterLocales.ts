@@ -422,3 +422,87 @@ export const starterPolicyLocales: Record<
       "PERIS принимает безопасную оплату Visa, Mastercard, Apple Pay и Google Pay, а также наложенный платёж в ОАЭ. Данные карты не хранятся — обработка через платёжного провайдера.",
   },
 };
+
+export const starterColorLocales: Record<
+  string,
+  { nameAr: string; nameRu: string }
+> = {
+  Black: { nameAr: "أسود", nameRu: "Чёрный" },
+  Sand: { nameAr: "رملي", nameRu: "Песочный" },
+  Burgundy: { nameAr: "عنابي", nameRu: "Бордовый" },
+  Stone: { nameAr: "حجري", nameRu: "Каменный" },
+  Ivory: { nameAr: "عاجي", nameRu: "Слоновая кость" },
+  Olive: { nameAr: "زيتوني", nameRu: "Оливковый" },
+};
+
+export const starterCategoryLocales: Record<
+  string,
+  {
+    nameAr: string;
+    nameRu: string;
+    descriptionAr: string;
+    descriptionRu: string;
+  }
+> = {
+  "casual-elegance": {
+    nameAr: "أناقة يومية",
+    nameRu: "Повседневная элегантность",
+    descriptionAr: "عملية ومريحة وأنيقة بسلاسة لإطلالتك اليومية.",
+    descriptionRu: "Практично, комфортно и легко для каждого дня.",
+  },
+  "evening-occasions": {
+    nameAr: "مسائيات ومناسبات",
+    nameRu: "Вечер и особые случаи",
+    descriptionAr: "تصاميم فاخرة وتطريز راقٍ لتلمعين في لياليك الخاصة.",
+    descriptionRu: "Роскошные модели и изысканная вышивка для особых вечеров.",
+  },
+  "bespoke-designs": {
+    nameAr: "تصاميم حسب الطلب",
+    nameRu: "Индивидуальный дизайн",
+    descriptionAr: "صمّمي عباءتك، ودع خياطينا يحولون رؤيتك إلى واقع.",
+    descriptionRu: "Создайте свою абаю — мастера воплотят ваш замысел.",
+  },
+};
+
+export const starterProductLocales: Record<
+  string,
+  {
+    nameAr: string;
+    nameRu: string;
+    descriptionAr: string;
+    descriptionRu: string;
+  }
+> = {
+  "zahra-button-abaya": {
+    nameAr: "عباءة زهرة بأزرار",
+    nameRu: "Абая Zahra с пуговицами",
+    descriptionAr:
+      "عباءة جاكار زهرية سوداء بصفين من الأزرار الذهبية وأساور مطابقة، مع شيلة من القماش نفسه.",
+    descriptionRu:
+      "Чёрная жаккардовая абая с двумя рядами золотых пуговиц и шейлой из той же ткани.",
+  },
+  "lina-piped-abaya": {
+    nameAr: "عباءة لينا بحواف",
+    nameRu: "Абая Lina с кантом",
+    descriptionAr:
+      "عباءة سوداء بنسيج بارز وكَنت أبيض على الرقبة والأمام والأساور، تُغلق بزِر زخرفي واحد.",
+    descriptionRu:
+      "Чёрная фактурная абая с белым кантом по горловине, переду и манжетам.",
+  },
+  "hala-bead-abaya": {
+    nameAr: "عباءة هالة بالخرز",
+    nameRu: "Абая Hala с бисером",
+    descriptionAr:
+      "عباءة زهرية سوداء بحافة أمامية مطرزة بالخرز وأساور مطرزة، تُرتدى مع شيلة شفافة.",
+    descriptionRu:
+      "Чёрная цветочная абая с бисерным краем и манжетами, со прозрачной шейлой.",
+  },
+  "yasmin-column-abaya": {
+    nameAr: "عباءة ياسمين عمودية",
+    nameRu: "Абая Yasmin-колонна",
+    descriptionAr:
+      "عمود ساتان زيتوني بفتحة أمامية هادئة وجوهرة صغيرة على كل أسورة — قطعة نهارية بروح مسائية.",
+    descriptionRu:
+      "Оливковая атласная колонна со спокойным разрезом и камнем на манжетах.",
+  },
+};

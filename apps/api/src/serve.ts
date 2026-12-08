@@ -198,6 +198,10 @@ if (mysqlUrl) {
         await probe.$disconnect();
       }
       runNode(packageFile("tsx", "dist/cli.mjs"), ["prisma/publishHouse.ts"]);
+      // Existing production DBs skip seed; always backfill empty AR/RU copy.
+      runNode(packageFile("tsx", "dist/cli.mjs"), [
+        "prisma/applyStarterLocales.ts",
+      ]);
       delete process.env.PERIS_DATABASE_ERROR;
     } catch (error) {
       const message = error instanceof Error ? error.message : "The database did not start.";
@@ -268,6 +272,10 @@ try {
     await probe.$disconnect();
   }
   runNode(packageFile("tsx", "dist/cli.mjs"), ["prisma/publishHouse.ts"]);
+  // Existing production DBs skip seed; always backfill empty AR/RU copy.
+  runNode(packageFile("tsx", "dist/cli.mjs"), [
+    "prisma/applyStarterLocales.ts",
+  ]);
   delete process.env.PERIS_DATABASE_ERROR;
 } catch (error) {
   const message = error instanceof Error ? error.message : "The database did not start.";
