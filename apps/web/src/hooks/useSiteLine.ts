@@ -24,10 +24,12 @@ export function useSiteLine(
         lineRu: body.lineRu?.trim() || undefined,
       };
     },
-    placeholderData: { line: fallback },
+    // English-only placeholders flash EN on AR/RU before the API answers.
+    placeholderData: locale === "en" ? { line: fallback } : undefined,
     retry: 1,
-    staleTime: 0,
+    staleTime: 60_000,
     refetchOnMount: "always",
   });
+  if (locale !== "en" && !query.data) return "";
   return pickLocalized(query.data, locale, fallback, usable);
 }

@@ -35,7 +35,7 @@ export const starterCopyLocales: Record<
   },
   address: {
     lineAr: "بوتيك M01، الطابق الثالث، مركز أبو هيل، دبي، الإمارات العربية المتحدة.",
-    lineRu: "Boutique M01, 3 Floor, Abu Hail Center, Dubai, United Arab Emirates.",
+    lineRu: "Бутик M01, 3 этаж, Abu Hail Center, Дубай, ОАЭ.",
   },
   sellers: {
     lineAr: "الأكثر مبيعاً",

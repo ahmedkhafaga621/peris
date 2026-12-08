@@ -28,7 +28,7 @@ const fabricPortraits = new Map<
       description: "Light and fluid, with a soft fall.",
       descriptionAr: "خفيف وانسيابي بسقوط ناعم.",
       descriptionRu: "Лёгкий и текучий, с мягким падением.",
-      imageUrl: "/media/hero-3.jpg",
+      imageUrl: "/media/fabric-crepe.jpg",
     },
   ],
   [
@@ -40,7 +40,7 @@ const fabricPortraits = new Map<
       description: "Firm and smooth, holding a clean line.",
       descriptionAr: "متماسك وناعم يحافظ على خطاً نظيفاً.",
       descriptionRu: "Плотный и гладкий, держит чистую линию.",
-      imageUrl: "/media/zahra-2.jpg",
+      imageUrl: "/media/fabric-nida.jpg",
     },
   ],
   [
@@ -52,7 +52,7 @@ const fabricPortraits = new Map<
       description: "A quiet sheen for evening.",
       descriptionAr: "لمعة هادئة للمساء.",
       descriptionRu: "Тихий блеск для вечера.",
-      imageUrl: "/media/yasmin-2.jpg",
+      imageUrl: "/media/fabric-silk.jpg",
     },
   ],
   [
@@ -64,7 +64,7 @@ const fabricPortraits = new Map<
       description: "Dry and breathable for the day.",
       descriptionAr: "جاف ومتنفس للنهار.",
       descriptionRu: "Сухой и дышащий для дня.",
-      imageUrl: "/media/hero-5.jpg",
+      imageUrl: "/media/fabric-linen.jpg",
     },
   ],
   [
@@ -102,6 +102,14 @@ function present(name: string, description = "", imageUrl = ""): RawFabric {
     descriptionRu: known?.descriptionRu,
     imageUrl: imageUrl || known?.imageUrl || "",
   };
+}
+
+export function localizeFabricName(
+  locale: "en" | "ar" | "ru",
+  name: string,
+) {
+  const known = fabricPortraits.get(name.trim().toLowerCase());
+  return pickLocalizedField(locale, name, known?.nameAr, known?.nameRu);
 }
 
 async function fetchFabrics(): Promise<RawFabric[]> {

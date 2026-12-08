@@ -22,6 +22,7 @@ import { ProductGallery } from "@/components/ProductGallery";
 import { VariantPicker, emptySelection } from "@/components/VariantPicker";
 import type { StoreOutletContext } from "@/layouts/StoreLayout";
 import { galleryForColor, primaryImageForColor } from "@/lib/productImages";
+import { localizeFabricName } from "@/hooks/useFabrics";
 import { pickLocalizedField, useLocale, useT } from "@/lib/locale";
 
 function lengthLine(
@@ -61,9 +62,20 @@ export function ProductPage() {
   const [messageError, setMessageError] = useState(false);
   const [recent, setRecent] = useState<Product[]>([]);
 
+  const seoName = product
+    ? pickLocalizedField(locale, product.name, product.nameAr, product.nameRu)
+    : "";
+  const seoDescription = product
+    ? pickLocalizedField(
+        locale,
+        product.description,
+        product.descriptionAr,
+        product.descriptionRu,
+      )
+    : "";
   useSeo(
-    product ? `${product.name} — PERIS` : t("product.seoPiece"),
-    product?.description ?? t("product.seoFallback"),
+    product ? `${seoName} — PERIS` : t("product.seoPiece"),
+    seoDescription || t("product.seoFallback"),
   );
 
   useEffect(() => {
@@ -186,7 +198,9 @@ export function ProductPage() {
           </p>
           <p>{displayDescription}</p>
           <p className="notice">
-            {t("product.fabricLabel", { fabric: product.fabric })}{" "}
+            {t("product.fabricLabel", {
+              fabric: localizeFabricName(locale, product.fabric),
+            })}{" "}
             {lengthLine(
               product.lengths?.length ? product.lengths : ABAYA_LENGTHS,
               t,
