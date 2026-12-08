@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { formatAed } from "@peris/shared";
 import { ImageUploadField } from "@/components/ImageUploadField";
+import { TrilingualFields } from "@/components/TrilingualFields";
 import { useSeo } from "@/lib/seo";
 import {
   bootstrapStaff,
@@ -700,6 +701,8 @@ type StaffProductColor = {
 type StaffProduct = {
   id: string;
   name: string;
+  nameAr?: string;
+  nameRu?: string;
   slug: string;
   styleCode: string;
   imageUrl: string;
@@ -740,6 +743,8 @@ type PieceDraft = {
   description: string;
   fabric: string;
   name: string;
+  nameAr: string;
+  nameRu: string;
   styleCode: string;
   alt: string;
   position: string;
@@ -763,6 +768,8 @@ function otherHouseCollection(slug: string) {
 
 const emptyPieceForm = {
   name: "",
+  nameAr: "",
+  nameRu: "",
   styleCode: "",
   price: "",
   fabric: "",
@@ -802,6 +809,8 @@ export function AdminProductsPage() {
             description: product.description,
             fabric: product.fabric,
             name: product.name,
+            nameAr: product.nameAr || "",
+            nameRu: product.nameRu || "",
             styleCode: product.styleCode,
             alt: product.alt,
             position: product.position,
@@ -918,6 +927,8 @@ export function AdminProductsPage() {
               method: "POST",
               body: JSON.stringify({
                 name,
+                nameAr: createForm.nameAr.trim(),
+                nameRu: createForm.nameRu.trim(),
                 styleCode,
                 description,
                 fabric,
@@ -955,16 +966,24 @@ export function AdminProductsPage() {
           }}
         >
           <div className="admin-create-grid">
-            <label className="field">
-              <span>Name</span>
-              <input
-                value={createForm.name}
-                onChange={(event) =>
-                  setCreateForm((current) => ({ ...current, name: event.target.value }))
+            <div className="field field-span">
+              <TrilingualFields
+                label="Name"
+                rows={2}
+                english={createForm.name}
+                arabic={createForm.nameAr}
+                russian={createForm.nameRu}
+                onEnglish={(value) =>
+                  setCreateForm((current) => ({ ...current, name: value }))
                 }
-                required
+                onArabic={(value) =>
+                  setCreateForm((current) => ({ ...current, nameAr: value }))
+                }
+                onRussian={(value) =>
+                  setCreateForm((current) => ({ ...current, nameRu: value }))
+                }
               />
-            </label>
+            </div>
             <label className="field">
               <span>Style code</span>
               <input
@@ -1227,6 +1246,8 @@ export function AdminProductsPage() {
               description: product.description,
               fabric: product.fabric,
               name: product.name,
+              nameAr: product.nameAr || "",
+              nameRu: product.nameRu || "",
               styleCode: product.styleCode,
               alt: product.alt,
               position: product.position,
@@ -1515,19 +1536,31 @@ export function AdminProductsPage() {
                   >
                     Save style code
                   </button>
-                  <label className="field">
-                    <span>Name</span>
-                    <input
-                      aria-label={`Name for ${product.styleCode}`}
-                      value={draft.name}
-                      onChange={(event) =>
-                        setDrafts((current) => ({
-                          ...current,
-                          [product.id]: { ...draft, name: event.target.value },
-                        }))
-                      }
-                    />
-                  </label>
+                  <TrilingualFields
+                    label="Name"
+                    rows={2}
+                    english={draft.name}
+                    arabic={draft.nameAr}
+                    russian={draft.nameRu}
+                    onEnglish={(value) =>
+                      setDrafts((current) => ({
+                        ...current,
+                        [product.id]: { ...draft, name: value },
+                      }))
+                    }
+                    onArabic={(value) =>
+                      setDrafts((current) => ({
+                        ...current,
+                        [product.id]: { ...draft, nameAr: value },
+                      }))
+                    }
+                    onRussian={(value) =>
+                      setDrafts((current) => ({
+                        ...current,
+                        [product.id]: { ...draft, nameRu: value },
+                      }))
+                    }
+                  />
                   <button
                     type="button"
                     className="btn btn-line"
@@ -1545,7 +1578,11 @@ export function AdminProductsPage() {
                         `/api/v1/admin/products/${encodeURIComponent(product.id)}/name`,
                         {
                           method: "POST",
-                          body: JSON.stringify({ name }),
+                          body: JSON.stringify({
+                            name,
+                            nameAr: draft.nameAr.trim(),
+                            nameRu: draft.nameRu.trim(),
+                          }),
                         },
                       )
                         .then((body) => {
@@ -1559,6 +1596,8 @@ export function AdminProductsPage() {
                             [body.product.id]: {
                               ...(current[body.product.id] ?? draft),
                               name: body.product.name,
+                              nameAr: body.product.nameAr || "",
+                              nameRu: body.product.nameRu || "",
                             },
                           }));
                         })
@@ -1911,6 +1950,8 @@ export function AdminProductsPage() {
                               description: body.product.description,
                               fabric: body.product.fabric,
                               name: body.product.name,
+                              nameAr: body.product.nameAr || "",
+                              nameRu: body.product.nameRu || "",
                               styleCode: body.product.styleCode,
                               alt: body.product.alt,
                               position: body.product.position,
@@ -2322,6 +2363,12 @@ export function AdminChrome({ children }: { children: ReactNode }) {
                       aria-current={adminCurrent("/admin/pages", location.pathname)}
                     >
                       Drafts
+                    </Link>
+                    <Link
+                      to="/admin/languages"
+                      aria-current={adminCurrent("/admin/languages", location.pathname)}
+                    >
+                      Languages
                     </Link>
                   </>
                 ) : null}

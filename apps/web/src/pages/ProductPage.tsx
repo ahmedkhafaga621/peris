@@ -22,17 +22,23 @@ import { ProductGallery } from "@/components/ProductGallery";
 import { VariantPicker, emptySelection } from "@/components/VariantPicker";
 import type { StoreOutletContext } from "@/layouts/StoreLayout";
 import { galleryForColor, primaryImageForColor } from "@/lib/productImages";
+import { pickLocalizedField, useLocale, useT } from "@/lib/locale";
 
-function lengthLine(lengths: readonly number[]) {
+function lengthLine(
+  lengths: readonly number[],
+  t: (key: string, vars?: Record<string, string | number>) => string,
+) {
   const sorted = [...lengths].sort((a, b) => a - b);
   const low = sorted[0];
   const high = sorted[sorted.length - 1];
   return low === high
-    ? `Lengths are cut at ${low} inches.`
-    : `Lengths are cut from ${low} to ${high} inches.`;
+    ? t("product.lengthOne", { low })
+    : t("product.lengthRange", { low, high });
 }
 
 export function ProductPage() {
+  const t = useT();
+  const { locale } = useLocale();
   const { slug = "" } = useParams();
   const productsQuery = useProductsQuery();
   const catalog = useProducts();
@@ -52,17 +58,19 @@ export function ProductPage() {
     product ? emptySelection(product) : null,
   );
   const [message, setMessage] = useState("");
+  const [messageError, setMessageError] = useState(false);
   const [recent, setRecent] = useState<Product[]>([]);
 
   useSeo(
-    product ? `${product.name} — PERIS` : "Piece — PERIS",
-    product?.description ?? "PERIS abaya",
+    product ? `${product.name} — PERIS` : t("product.seoPiece"),
+    product?.description ?? t("product.seoFallback"),
   );
 
   useEffect(() => {
     if (!product) return;
     setSelection(emptySelection(product));
     setMessage("");
+    setMessageError(false);
     const key = "peris-recent";
     const current = JSON.parse(sessionStorage.getItem(key) ?? "[]") as string[];
     const previous = current.filter((item) => item !== product.slug);
@@ -80,7 +88,7 @@ export function ProductPage() {
   if (productsQuery.isPending) {
     return (
       <div className="wrap page-intro">
-        <h1>Opening the piece</h1>
+        <h1>{t("product.loading")}</h1>
       </div>
     );
   }
@@ -88,9 +96,9 @@ export function ProductPage() {
   if (!product || !selection) {
     return (
       <div className="wrap page-intro">
-        <h1>This piece is not in the edit</h1>
+        <h1>{t("product.notFound")}</h1>
         <Link to="/shop" className="link-quiet">
-          Return to the shop
+          {t("product.returnShop")}
         </Link>
       </div>
     );
@@ -106,24 +114,42 @@ export function ProductPage() {
 
   const gallery = galleryForColor(product.images, selection.color);
   const cartImage = primaryImageForColor(product.images, selection.color);
+  const displayName = pickLocalizedField(
+    locale,
+    product.name,
+    product.nameAr,
+    product.nameRu,
+  );
+  const displayDescription = pickLocalizedField(
+    locale,
+    product.description,
+    product.descriptionAr,
+    product.descriptionRu,
+  );
 
   function place(goToCart: boolean) {
     const priceFils = product?.priceFils;
     if (priceFils == null) return;
     if (!selection?.size || !selection.lengthInches) {
-      setMessage("Choose a size and a length before adding this piece.");
+      setMessage(t("product.chooseOptions"));
+      setMessageError(true);
       return;
     }
     if (available !== undefined && selection.quantity > available) {
       setMessage(
-        available < 1 ? "Out of stock." : `Only ${available} are available.`,
+        available < 1
+          ? t("product.outOfStock")
+          : t("product.onlyAvailable", { count: available }),
       );
+      setMessageError(true);
       return;
     }
     add({
       productId: product!.id,
       slug: product!.slug,
       name: product!.name,
+      nameAr: product!.nameAr,
+      nameRu: product!.nameRu,
       image: cartImage?.src ?? product!.images[0]?.src ?? "",
       color: selection.color,
       size: selection.size,
@@ -131,7 +157,8 @@ export function ProductPage() {
       quantity: selection.quantity,
       unitPriceFils: priceFils,
     });
-    setMessage(goToCart ? "Added. Your bag is ready." : "Added to your bag.");
+    setMessage(t("product.added"));
+    setMessageError(false);
     if (goToCart) navigate("/cart");
   }
 
@@ -142,12 +169,12 @@ export function ProductPage() {
         <div className="buy-box">
           <p className="flag">
             {product.isNew
-              ? "New"
+              ? t("product.flagNew")
               : product.isBestseller
-                ? "Bestseller"
-                : "Sample piece"}
+                ? t("product.flagBestseller")
+                : t("product.flagSample")}
           </p>
-          <h1>{product.name}</h1>
+          <h1>{displayName}</h1>
           <p className="eyebrow">{skuLabel} {product.sku}</p>
           <p className="price">
             {product.priceFils == null ? null : (
@@ -157,11 +184,12 @@ export function ProductPage() {
               <s>{formatAed(product.compareAtFils)}</s>
             ) : null}
           </p>
-          <p>{product.description}</p>
+          <p>{displayDescription}</p>
           <p className="notice">
-            Fabric: {product.fabric}.{" "}
+            {t("product.fabricLabel", { fabric: product.fabric })}{" "}
             {lengthLine(
               product.lengths?.length ? product.lengths : ABAYA_LENGTHS,
+              t,
             )}
           </p>
           <VariantPicker
@@ -170,21 +198,17 @@ export function ProductPage() {
             onChange={setSelection}
           />
           {available !== undefined ? (
-            <p>{available < 1 ? "Out of stock." : `${available} available`}</p>
-          ) : null}
-          {message ? (
-            <p
-              className={
-                message.startsWith("Choose") || message.startsWith("Out")
-                  ? "field-error"
-                  : "notice"
-              }
-            >
-              {message}
+            <p>
+              {available < 1
+                ? t("product.outOfStock")
+                : t("product.available", { count: available })}
             </p>
           ) : null}
+          {message ? (
+            <p className={messageError ? "field-error" : "notice"}>{message}</p>
+          ) : null}
           {product.priceFils == null ? (
-            <p className="notice">This piece is shown without a price. Ask the house before ordering.</p>
+            <p className="notice">{t("product.noPrice")}</p>
           ) : (
           <div className="hero-actions">
             <button
@@ -193,7 +217,7 @@ export function ProductPage() {
               disabled={available === 0}
               onClick={() => place(false)}
             >
-              Add to bag
+              {t("product.addToBag")}
             </button>
             <button
               type="button"
@@ -201,7 +225,7 @@ export function ProductPage() {
               disabled={available === 0}
               onClick={() => place(true)}
             >
-              Buy now
+              {t("product.buyNow")}
             </button>
           </div>
           )}
@@ -211,14 +235,14 @@ export function ProductPage() {
             style={{ justifySelf: "start" }}
             onClick={() => toggle(product.id)}
           >
-            {saved ? "Saved to wishlist" : "Add to wishlist"}
+            {saved ? t("product.wishlistSaved") : t("product.wishlistAdd")}
           </button>
           <a
             className="link-quiet"
             href={whatsappHref(
               productWhatsAppMessage(
                 productPrefill,
-                product.name,
+                displayName,
                 window.location.href,
               ),
               whatsapp,
@@ -228,13 +252,9 @@ export function ProductPage() {
           >
             {askPiece}
           </a>
-          <p className="notice">
-            Estimated delivery is confirmed with the order. UAE boutique
-            dispatch leaves from Abu Hail. This photograph and price are
-            samples.
-          </p>
+          <p className="notice">{t("product.deliveryNotice")}</p>
           <Link to="/size-guide" className="link-quiet">
-            Size guide
+            {t("product.sizeGuide")}
           </Link>
         </div>
       </div>
@@ -242,7 +262,7 @@ export function ProductPage() {
       {recent.length > 0 ? (
         <section style={{ paddingBottom: 72 }}>
           <div className="section-head">
-            <h2>Recently viewed</h2>
+            <h2>{t("product.recently")}</h2>
           </div>
           <div className="product-grid">
             {recent.map((item) =>
@@ -259,7 +279,7 @@ export function ProductPage() {
       ) : (
         <section style={{ paddingBottom: 72 }}>
           <div className="section-head">
-            <h2>Also in the edit</h2>
+            <h2>{t("product.also")}</h2>
           </div>
           <div className="product-grid">
             {catalog
@@ -279,6 +299,7 @@ export function ProductPage() {
 }
 
 function PieceNote({ slug }: { slug: string }) {
+  const t = useT();
   const user = useSession((state) => state.user);
   const token = useSession((state) => state.accessToken);
   const [rating, setRating] = useState(0);
@@ -318,7 +339,7 @@ function PieceNote({ slug }: { slug: string }) {
   return (
     <section className="section" style={{ paddingTop: 0 }}>
       <div className="section-head">
-        <h2>Notes</h2>
+        <h2>{t("product.notes")}</h2>
       </div>
       {reviews.length > 0 ? (
         <div className="quotes">
@@ -326,7 +347,10 @@ function PieceNote({ slug }: { slug: string }) {
             <article key={review.id}>
               <p>{review.body}</p>
               <span className="eyebrow">
-                {review.name}. {review.rating} of 5
+                {t("product.ratingOf", {
+                  name: review.name,
+                  rating: review.rating,
+                })}
               </span>
             </article>
           ))}
@@ -339,11 +363,11 @@ function PieceNote({ slug }: { slug: string }) {
           onSubmit={(event) => {
             event.preventDefault();
             if (rating < 1) {
-              setNote("Choose a rating from 1 to 5.");
+              setNote(t("product.noteRating"));
               return;
             }
             if (body.trim().length < 8) {
-              setNote("Write a short note.");
+              setNote(t("product.noteBody"));
               return;
             }
             setPending(true);
@@ -361,34 +385,29 @@ function PieceNote({ slug }: { slug: string }) {
                   error?: string;
                 };
                 if (!response.ok)
-                  throw new Error(payload.error ?? "The note was not saved.");
+                  throw new Error(payload.error ?? t("product.noteSaveFail"));
                 setBody("");
                 setRating(0);
-                setNote(
-                  "The note is on the desk. It is not on the shop until the desk publishes it.",
-                );
+                setNote(t("product.notePending"));
               })
               .catch((error: unknown) =>
                 setNote(
                   error instanceof Error
                     ? error.message
-                    : "The note was not saved.",
+                    : t("product.noteSaveFail"),
                 ),
               )
               .finally(() => setPending(false));
           }}
         >
-          <p>
-            Leave a note for this piece. It stays off the shop until the desk
-            publishes it.
-          </p>
+          <p>{t("product.notePrompt")}</p>
           <div>
             {[1, 2, 3, 4, 5].map((value) => (
               <button
                 key={value}
                 type="button"
                 className="btn btn-line"
-                aria-label={`Rate ${value} of 5`}
+                aria-label={t("product.rateAria", { value })}
                 aria-pressed={rating === value}
                 onClick={() => setRating(value)}
               >
@@ -397,7 +416,7 @@ function PieceNote({ slug }: { slug: string }) {
             ))}
           </div>
           <label className="field">
-            <span>Note</span>
+            <span>{t("product.noteLabel")}</span>
             <textarea
               aria-label="Note for this piece"
               value={body}
@@ -406,13 +425,12 @@ function PieceNote({ slug }: { slug: string }) {
           </label>
           {note ? <p className="notice">{note}</p> : null}
           <button type="submit" className="btn btn-line" disabled={pending}>
-            Leave the note
+            {t("product.noteSubmit")}
           </button>
         </form>
       ) : (
         <p>
-          <Link to="/account/login">Sign in</Link> to leave a note. It stays off
-          the shop until the desk publishes it.
+          <Link to="/account/login">{t("product.noteSignIn")}</Link>
         </p>
       )}
     </section>

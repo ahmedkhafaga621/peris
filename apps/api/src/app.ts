@@ -1394,14 +1394,22 @@ export function createApp() {
 
   app.get("/api/v1/pages/:slug", async (req, res, next) => {
     try {
-      res.json({ page: await publicPage(String(req.params.slug)) });
+      const { parseLocale } = await import("./i18n.js");
+      res.json({
+        page: await publicPage(
+          String(req.params.slug),
+          parseLocale(req.query.lang),
+        ),
+      });
     } catch (error) {
       next(error);
     }
   });
 
-  app.get("/api/v1/announcements", async (_req, res, next) => {
+  app.get("/api/v1/announcements", async (req, res, next) => {
     try {
+      const { parseLocale } = await import("./i18n.js");
+      const locale = parseLocale(req.query.lang);
       const rows = await prisma.announcement.findMany({
         where: { isActive: true },
         orderBy: { id: "asc" },
@@ -1409,7 +1417,14 @@ export function createApp() {
       res.json({
         announcements: rows.map((row) => ({
           id: row.id,
-          message: row.message,
+          message:
+            locale === "ar"
+              ? row.messageAr?.trim() || row.message
+              : locale === "ru"
+                ? row.messageRu?.trim() || row.message
+                : row.message,
+          messageAr: row.messageAr || "",
+          messageRu: row.messageRu || "",
         })),
       });
     } catch (error) {
@@ -4874,13 +4889,15 @@ async function listProducts() {
     );
     const colors = new Map<
       string,
-      { id: string; name: string; hex: string }
+      { id: string; name: string; nameAr?: string; nameRu?: string; hex: string }
     >();
     const sizes = new Map<string, number>();
     for (const variant of shown) {
       colors.set(variant.color.id, {
         id: variant.color.id,
         name: variant.color.name,
+        nameAr: variant.color.nameAr || undefined,
+        nameRu: variant.color.nameRu || undefined,
         hex: variant.color.hex,
       });
       sizes.set(variant.size.code, variant.size.sortOrder);
@@ -4890,11 +4907,15 @@ async function listProducts() {
       slug: product.slug,
       sku: product.styleCode,
       name: product.name,
+      nameAr: product.nameAr || undefined,
+      nameRu: product.nameRu || undefined,
       priceFils: product.quoteRequired ? null : product.basePriceFils,
       compareAtFils: product.compareAtFils ?? undefined,
       collection: product.categories[0]?.category.slug ?? "casual-elegance",
       fabric: product.fabricDetails,
       description: product.description,
+      descriptionAr: product.descriptionAr || undefined,
+      descriptionRu: product.descriptionRu || undefined,
       colors: [...colors.values()],
       sizes: [...sizes.entries()]
         .sort((a, b) => a[1] - b[1])

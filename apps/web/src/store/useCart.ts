@@ -6,6 +6,8 @@ export type CartLine = {
   productId: string;
   slug: string;
   name: string;
+  nameAr?: string;
+  nameRu?: string;
   image: string;
   color: string;
   size: string;

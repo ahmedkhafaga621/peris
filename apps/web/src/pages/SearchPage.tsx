@@ -2,10 +2,12 @@ import { useOutletContext, useSearchParams } from "react-router-dom";
 import { useProducts } from "@/hooks/useProducts";
 import { useSearchEyebrow } from "@/hooks/useSearchEyebrow";
 import { useSeo } from "@/lib/seo";
+import { useT } from "@/lib/locale";
 import { ProductCard } from "@/components/ProductCard";
 import type { StoreOutletContext } from "@/layouts/StoreLayout";
 
 export function SearchPage() {
+  const t = useT();
   const searchEyebrow = useSearchEyebrow();
   const [params] = useSearchParams();
   const query = params.get("q") ?? "";
@@ -17,16 +19,18 @@ export function SearchPage() {
       )
     : catalog;
   const { openQuickView } = useOutletContext<StoreOutletContext>();
-  useSeo(`Search — PERIS`);
+  useSeo(t("search.seo"));
 
   return (
     <div className="wrap" style={{ paddingBottom: 80 }}>
       <header className="page-intro">
         <p className="eyebrow">{searchEyebrow}</p>
-        <h1>{query ? `Results for “${query}”` : "Search the edit"}</h1>
+        <h1>
+          {query ? t("search.results", { query }) : t("search.title")}
+        </h1>
       </header>
       {results.length === 0 ? (
-        <p className="lede">Nothing in the sample edit matches that search.</p>
+        <p className="lede">{t("search.empty")}</p>
       ) : (
         <div className="product-grid">
           {results.map((product) => (

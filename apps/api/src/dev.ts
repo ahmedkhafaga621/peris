@@ -26,6 +26,7 @@ const postgres = new EmbeddedPostgres({
   password,
   port,
   persistent: true,
+  initdbFlags: ["--locale=C", "--encoding=UTF8"],
 });
 
 const alreadyInitialised = existsSync(path.join(databaseDir, "PG_VERSION"));

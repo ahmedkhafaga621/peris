@@ -1,5 +1,6 @@
 import { ABAYA_LENGTHS, ABAYA_SIZES } from "@peris/shared";
 import type { Product } from "@/data/catalog";
+import { pickLocalizedField, useLocale, useT } from "@/lib/locale";
 
 export type Selection = {
   color: string;
@@ -15,10 +16,12 @@ type VariantPickerProps = {
 };
 
 export function VariantPicker({ product, value, onChange }: VariantPickerProps) {
+  const t = useT();
+  const { locale } = useLocale();
   return (
     <div className="stack-form">
       <div>
-        <p className="choice-label">Color</p>
+        <p className="choice-label">{t("variant.color")}</p>
         <div className="choices" style={{ marginTop: 8 }}>
           {product.colors.map((color) => (
             <button
@@ -29,13 +32,13 @@ export function VariantPicker({ product, value, onChange }: VariantPickerProps) 
               onClick={() => onChange({ ...value, color: color.name })}
             >
               <span className="swatch" style={{ background: color.hex, display: "inline-block", marginRight: 8 }} />
-              {color.name}
+              {pickLocalizedField(locale, color.name, color.nameAr, color.nameRu)}
             </button>
           ))}
         </div>
       </div>
       <div>
-        <p className="choice-label">Size</p>
+        <p className="choice-label">{t("variant.size")}</p>
         <div className="choices" style={{ marginTop: 8 }}>
           {(product.sizes?.length ? product.sizes : [...ABAYA_SIZES]).map((size) => (
             <button
@@ -51,7 +54,7 @@ export function VariantPicker({ product, value, onChange }: VariantPickerProps) 
         </div>
       </div>
       <div>
-        <p className="choice-label">Length</p>
+        <p className="choice-label">{t("variant.length")}</p>
         <div className="choices" style={{ marginTop: 8 }}>
           {[...(product.lengths?.length ? product.lengths : ABAYA_LENGTHS)].sort((a, b) => a - b).map((length) => (
             <button
@@ -61,17 +64,17 @@ export function VariantPicker({ product, value, onChange }: VariantPickerProps) 
               aria-pressed={value.lengthInches === length}
               onClick={() => onChange({ ...value, lengthInches: length })}
             >
-              {length} in
+              {t("variant.lengthIn", { length })}
             </button>
           ))}
         </div>
       </div>
       <div>
-        <p className="choice-label">Quantity</p>
+        <p className="choice-label">{t("variant.quantity")}</p>
         <div className="qty" style={{ marginTop: 8 }}>
           <button
             type="button"
-            aria-label="Decrease quantity"
+            aria-label={t("cart.qtyDecrease")}
             onClick={() => onChange({ ...value, quantity: Math.max(1, value.quantity - 1) })}
           >
             –
@@ -79,7 +82,7 @@ export function VariantPicker({ product, value, onChange }: VariantPickerProps) 
           <span>{value.quantity}</span>
           <button
             type="button"
-            aria-label="Increase quantity"
+            aria-label={t("cart.qtyIncrease")}
             onClick={() => onChange({ ...value, quantity: value.quantity + 1 })}
           >
             +

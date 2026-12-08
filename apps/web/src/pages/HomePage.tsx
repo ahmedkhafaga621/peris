@@ -52,6 +52,7 @@ import { usePhone } from "@/hooks/usePhone";
 import { whatsappHref } from "@/data/site";
 import { subscribeToNotes } from "@/lib/newsletter";
 import { useSeo } from "@/lib/seo";
+import { pickLocalizedField, useLocale, useT } from "@/lib/locale";
 import { ProductCard } from "@/components/ProductCard";
 import { IconBag } from "@/components/Icons";
 import type { Product } from "@/data/catalog";
@@ -64,6 +65,7 @@ const reasons = [
 ];
 
 export function HomePage() {
+  const t = useT();
   const { openQuickView, homeHero, homeStory, locationsImage } =
     useOutletContext<StoreOutletContext>();
   const catalog = useProducts();
@@ -122,10 +124,7 @@ export function HomePage() {
     craft: { title: craftsmanship, body: detail },
   };
 
-  useSeo(
-    `PERIS — ${hero.replace(/\.$/, "")}`,
-    "Welcome to PERIS, where the rich heritage of the Khaleeji Abaya meets contemporary sophistication.",
-  );
+  useSeo(`PERIS — ${hero.replace(/\.$/, "")}`, t("home.seoDescription"));
 
   const heroLines = (() => {
     const [lead, ...rest] = hero.replace(/\.$/, "").split(/,\s*/);
@@ -319,7 +318,7 @@ export function HomePage() {
             <div className="home-section-head home-section-head--center">
               <div>
                 <p className="eyebrow">{premium}</p>
-                <h2>Explore by fabric</h2>
+                <h2>{t("home.exploreFabric")}</h2>
                 <hr className="home-heading-line home-heading-line--center" />
               </div>
             </div>
@@ -355,7 +354,7 @@ export function HomePage() {
                 <hr className="home-heading-line" />
               </div>
               <Link to="/new-arrivals" className="home-browse">
-                Browse
+                {t("home.browse")}
               </Link>
             </div>
             <div className="product-grid">
@@ -433,16 +432,16 @@ export function HomePage() {
       <section className="section home-trust" style={{ paddingTop: 0 }} data-reveal>
         <div className="wrap home-trust__row">
           <article>
-            <strong>Complimentary delivery</strong>
-            <p>Thoughtful dispatch across the UAE.</p>
+            <strong>{t("home.trustDelivery")}</strong>
+            <p>{t("home.trustDeliveryBody")}</p>
           </article>
           <article>
-            <strong>Premium cloth</strong>
-            <p>Fabrics chosen for drape, comfort, and lasting wear.</p>
+            <strong>{t("home.trustCloth")}</strong>
+            <p>{t("home.trustClothBody")}</p>
           </article>
           <article>
-            <strong>Hand-finished</strong>
-            <p>Precise stitching from first cut to final tag.</p>
+            <strong>{t("home.trustHand")}</strong>
+            <p>{t("home.trustHandBody")}</p>
           </article>
         </div>
       </section>
@@ -450,8 +449,8 @@ export function HomePage() {
       <section className="section home-locations" style={{ paddingTop: 0 }} data-reveal>
         <div className="wrap home-locations__grid">
           <div className="home-locations__info">
-            <p className="eyebrow">Our stores</p>
-            <h2>Locations & hours</h2>
+            <p className="eyebrow">{t("home.stores")}</p>
+            <h2>{t("home.locations")}</h2>
             <hr className="home-heading-line" />
             <div className="home-locations__store">
               <h3>{address}</h3>
@@ -462,11 +461,11 @@ export function HomePage() {
                 target="_blank"
                 rel="noreferrer"
               >
-                View on Google Maps
+                {t("home.maps")}
               </a>
               <div className="home-locations__map">
                 <iframe
-                  title="PERIS boutique on Google Maps"
+                  title={t("home.mapsTitle")}
                   src={`https://www.google.com/maps?q=${encodeURIComponent(address)}&z=16&output=embed`}
                   loading="lazy"
                   referrerPolicy="no-referrer-when-downgrade"
@@ -476,18 +475,12 @@ export function HomePage() {
             </div>
           </div>
           <div className="home-locations__media">
-            <img
-              src={locationsImage}
-              alt="The PERIS boutique interior"
-            />
+            <img src={locationsImage} alt={t("home.locationsAlt")} />
           </div>
         </div>
         <div className="wrap home-locations__assist">
-          <h3>Need Assistance?</h3>
-          <p>
-            Not sure how to order? Our team is here to help. Reach out for
-            guidance or visit the boutique to explore the collection in person.
-          </p>
+          <h3>{t("home.assistTitle")}</h3>
+          <p>{t("home.assistBody")}</p>
           <a
             className="home-locations__wa"
             href={whatsappHref(
@@ -497,7 +490,7 @@ export function HomePage() {
             target="_blank"
             rel="noreferrer"
           >
-            WhatsApp PERIS: {phone}
+            {t("home.assistWhatsApp", { phone })}
           </a>
         </div>
       </section>
@@ -549,6 +542,8 @@ function BestSellersPanel({
   onQuickView: (product: Product) => void;
   ready: boolean;
 }) {
+  const t = useT();
+  const { locale } = useLocale();
   const listRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(true);
@@ -604,7 +599,9 @@ function BestSellersPanel({
           type="button"
           className="home-panel__toggle"
           aria-expanded={open}
-          aria-label={open ? "Collapse best sellers" : "Expand best sellers"}
+          aria-label={
+            open ? t("home.collapseSellers") : t("home.expandSellers")
+          }
           onClick={() => setOpen((value) => !value)}
         >
           <span className="home-panel__chevron" aria-hidden="true" />
@@ -617,6 +614,12 @@ function BestSellersPanel({
             <div className="home-panel__list" ref={listRef}>
               {products.map((product, index) => {
                 const image = product.images[0];
+                const name = pickLocalizedField(
+                  locale,
+                  product.name,
+                  product.nameAr,
+                  product.nameRu,
+                );
                 return (
                   <div
                     key={product.id}
@@ -634,7 +637,7 @@ function BestSellersPanel({
                     </Link>
                     <div className="home-panel__meta">
                       <Link to={`/product/${product.slug}`} className="home-panel__title">
-                        <span>{product.name}</span>
+                        <span>{name}</span>
                       </Link>
                       <p>
                         {product.priceFils == null
@@ -645,7 +648,7 @@ function BestSellersPanel({
                     <button
                       type="button"
                       className="home-panel__add"
-                      aria-label={`Quick view ${product.name}`}
+                      aria-label={`${t("product.quickView")} ${name}`}
                       onClick={() => onQuickView(product)}
                     >
                       <IconBag size={14} />
@@ -660,14 +663,14 @@ function BestSellersPanel({
           </div>
           <div className="home-panel__foot">
             <Link to="/shop" className="home-panel__all">
-              View all
+              {t("home.viewAll")}
               <span aria-hidden="true">→</span>
             </Link>
             <div className="home-panel__arrows">
               <button
                 type="button"
                 className="home-panel__arrow"
-                aria-label="Scroll best sellers up"
+                aria-label={t("home.scrollSellersUp")}
                 onClick={() => scrollBy(-1)}
               >
                 ˄
@@ -675,7 +678,7 @@ function BestSellersPanel({
               <button
                 type="button"
                 className="home-panel__arrow"
-                aria-label="Scroll best sellers down"
+                aria-label={t("home.scrollSellersDown")}
                 onClick={() => scrollBy(1)}
               >
                 ˅
@@ -707,6 +710,7 @@ function NewsletterBand() {
 }
 
 function HomeSubscribe() {
+  const t = useT();
   const emailLabel = useEmailLabel();
   const subscribeButton = useSubscribeButton();
   const listMessage = useListMessage();
@@ -736,7 +740,7 @@ function HomeSubscribe() {
             setError(
               reason instanceof Error
                 ? reason.message
-                : "The address was not saved.",
+                : t("footer.saveFailed"),
             );
           });
       }}

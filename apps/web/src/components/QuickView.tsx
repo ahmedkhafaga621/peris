@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { formatAed } from "@peris/shared";
 import type { Product } from "@/data/catalog";
 import { galleryForColor, primaryImageForColor } from "@/lib/productImages";
+import { pickLocalizedField, useLocale, useT } from "@/lib/locale";
 import { useCart } from "@/store/useCart";
 import { ProductGallery } from "./ProductGallery";
 import { VariantPicker, emptySelection, type Selection } from "./VariantPicker";
@@ -13,14 +14,18 @@ type QuickViewProps = {
 };
 
 export function QuickView({ product, onClose }: QuickViewProps) {
+  const t = useT();
+  const { locale } = useLocale();
   const add = useCart((state) => state.add);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [message, setMessage] = useState("");
+  const [messageError, setMessageError] = useState(false);
 
   useEffect(() => {
     if (!product) return;
     setSelection(emptySelection(product));
     setMessage("");
+    setMessageError(false);
   }, [product]);
 
   useEffect(() => {
@@ -39,13 +44,16 @@ export function QuickView({ product, onClose }: QuickViewProps) {
 
   function addToBag() {
     if (!product || product.priceFils == null || !selection?.size || !selection.lengthInches) {
-      setMessage("Choose a size and a length.");
+      setMessage(t("product.chooseOptions"));
+      setMessageError(true);
       return;
     }
     add({
       productId: product.id,
       slug: product.slug,
       name: product.name,
+      nameAr: product.nameAr,
+      nameRu: product.nameRu,
       image: image?.src ?? product.images[0]?.src ?? "",
       color: selection.color,
       size: selection.size,
@@ -53,8 +61,16 @@ export function QuickView({ product, onClose }: QuickViewProps) {
       quantity: selection.quantity,
       unitPriceFils: product.priceFils,
     });
-    setMessage("Added to your bag.");
+    setMessage(t("product.added"));
+    setMessageError(false);
   }
+
+  const displayName = pickLocalizedField(
+    locale,
+    product.name,
+    product.nameAr,
+    product.nameRu,
+  );
 
   return (
     <div className="dialog-back" role="presentation" onClick={onClose}>
@@ -72,11 +88,11 @@ export function QuickView({ product, onClose }: QuickViewProps) {
         />
         <div className="dialog-body">
           <button type="button" className="link-quiet" onClick={onClose} style={{ justifySelf: "start" }}>
-            Close
+            {t("quickView.close")}
           </button>
-          <p className="flag">Sample piece</p>
+          <p className="flag">{t("product.flagSample")}</p>
           <h2 id="quick-view-title" style={{ margin: 0, fontWeight: 400, fontSize: 32, letterSpacing: "-0.02em" }}>
-            {product.name}
+            {displayName}
           </h2>
           <p className="price">
             {product.priceFils == null ? null : (
@@ -85,15 +101,15 @@ export function QuickView({ product, onClose }: QuickViewProps) {
             {product.priceFils != null && product.compareAtFils ? <s>{formatAed(product.compareAtFils)}</s> : null}
           </p>
           <VariantPicker product={product} value={selection} onChange={setSelection} />
-          {message ? <p className={message.startsWith("Added") ? "notice" : "field-error"}>{message}</p> : null}
+          {message ? <p className={messageError ? "field-error" : "notice"}>{message}</p> : null}
           <div className="hero-actions">
             {product.priceFils == null ? null : (
             <button type="button" className="btn btn-fill" onClick={addToBag}>
-              Add to bag
+              {t("product.addToBag")}
             </button>
             )}
             <Link to={`/product/${product.slug}`} className="btn btn-line" onClick={onClose}>
-              View piece
+              {t("quickView.viewPiece")}
             </Link>
           </div>
         </div>

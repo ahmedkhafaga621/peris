@@ -39,6 +39,7 @@ import { AdminMessagesPage } from "@/pages/AdminMessagesPage";
 import { AdminShippingPage } from "@/pages/AdminShippingPage";
 import { AdminCouponsPage } from "@/pages/AdminCouponsPage";
 import { AdminPagesPage } from "@/pages/AdminPagesPage";
+import { AdminLanguagesPage } from "@/pages/AdminLanguagesPage";
 import { AdminMaintenancePage } from "@/pages/AdminMaintenancePage";
 import { AdminSettingsPage } from "@/pages/AdminSettingsPage";
 import { AdminReviewsPage } from "@/pages/AdminReviewsPage";
@@ -74,6 +75,7 @@ export function App() {
         <Route path="admin/shipping" element={<AdminShippingPage />} />
         <Route path="admin/coupons" element={<AdminCouponsPage />} />
         <Route path="admin/pages" element={<AdminPagesPage />} />
+        <Route path="admin/languages" element={<AdminLanguagesPage />} />
         <Route path="admin/maintenance" element={<AdminMaintenancePage />} />
         <Route path="admin/settings" element={<AdminSettingsPage />} />
         <Route path="admin/reviews" element={<AdminReviewsPage />} />

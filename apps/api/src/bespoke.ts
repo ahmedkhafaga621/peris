@@ -56,7 +56,12 @@ export async function bespokeOptions() {
   return {
     designs: withOwnDesign(products.map((product) => product.name)),
     fabrics,
-    colors: colors.map((color) => color.name),
+    colors: colors.map((color) => ({
+      name: color.name,
+      nameAr: color.nameAr,
+      nameRu: color.nameRu,
+      hex: color.hex,
+    })),
     lengths,
   };
 }

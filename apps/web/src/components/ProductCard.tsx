@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { formatAed } from "@peris/shared";
 import type { CatalogImage, Product } from "@/data/catalog";
+import { pickLocalizedField, useLocale, useT } from "@/lib/locale";
 import { galleryForColor } from "@/lib/productImages";
 import { useWishlist } from "@/store/useWishlist";
 import { IconBag, IconHeart } from "./Icons";
@@ -40,12 +41,19 @@ function cardImages(product: Product) {
 }
 
 export function ProductCard({ product, onQuickView }: ProductCardProps) {
+  const t = useT();
+  const { locale } = useLocale();
+  const name = pickLocalizedField(locale, product.name, product.nameAr, product.nameRu);
   const saved = useWishlist((state) => state.ids.includes(product.id));
   const toggle = useWishlist((state) => state.toggle);
   const { primary, secondary } = cardImages(product);
   if (!primary) return null;
   const sameShot = !secondary || secondary.src === primary.src;
-  const flag = product.isNew ? "New" : product.isBestseller ? "Bestseller" : "";
+  const flag = product.isNew
+    ? t("product.flagNew")
+    : product.isBestseller
+      ? t("product.flagBestseller")
+      : "";
 
   return (
     <article className="product-card">
@@ -54,7 +62,7 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
           to={`/product/${product.slug}`}
           className="product-media"
           tabIndex={-1}
-          aria-label={product.name}
+          aria-label={name}
         >
           <span className="product-media__hover" aria-hidden="true">
             <img
@@ -77,7 +85,7 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
           type="button"
           className="wish"
           aria-pressed={saved}
-          aria-label={saved ? `Remove ${product.name} from wishlist` : `Save ${product.name}`}
+          aria-label={saved ? t("product.unsave", { name }) : t("product.save", { name })}
           onClick={() => toggle(product.id)}
           style={{ color: saved ? "#751629" : "#1c1614" }}
         >
@@ -85,12 +93,12 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
         </button>
         <div className="card-tools">
           <button type="button" className="card-tools__text" onClick={() => onQuickView(product)}>
-            Quick view
+            {t("product.quickView")}
           </button>
           <button
             type="button"
             className="card-tools__bag"
-            aria-label={`Add ${product.name} to bag`}
+            aria-label={t("product.addToBag")}
             onClick={() => onQuickView(product)}
           >
             <IconBag size={16} />
@@ -100,17 +108,24 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
       <div className="product-meta">
         {flag ? <p className="flag">{flag}</p> : null}
         <h3>
-          <Link to={`/product/${product.slug}`}>{product.name}</Link>
+          <Link to={`/product/${product.slug}`}>{name}</Link>
         </h3>
         <p className="price">
           {product.priceFils == null ? null : (
             <span>{formatAed(product.priceFils)}</span>
           )}
-          {product.priceFils != null && product.compareAtFils ? <s>{formatAed(product.compareAtFils)}</s> : null}
+          {product.priceFils != null && product.compareAtFils ? (
+            <s>{formatAed(product.compareAtFils)}</s>
+          ) : null}
         </p>
-        <div className="swatches" aria-label="Available colors">
+        <div className="swatches" aria-label={t("variant.color")}>
           {product.colors.map((color) => (
-            <span key={color.id ?? color.name} className="swatch" style={{ background: color.hex }} title={color.name} />
+            <span
+              key={color.id ?? color.name}
+              className="swatch"
+              style={{ background: color.hex }}
+              title={pickLocalizedField(locale, color.name, color.nameAr, color.nameRu)}
+            />
           ))}
         </div>
       </div>

@@ -9,7 +9,16 @@ import { prisma } from "./db.js";
 import { fulfillmentLabel, nextSteps } from "./fulfillment.js";
 import { sendOrderShipped, sendOrderStatus } from "./mail/index.js";
 import { readCookie } from "./session.js";
+import {
+  mergeLocalizedValue,
+  presentLocalizedLine,
+  localizedLineSchema,
+  parseLocale,
+} from "./i18n.js";
+
+export { parseLocale };
 import { housePolicies } from "../prisma/housePolicies.js";
+import { starterPolicyLocales } from "../prisma/starterLocales.js";
 
 const staffCookie = "peris_staff_refresh";
 const refreshDays = 30;
@@ -238,6 +247,8 @@ const productImageInputSchema = z.object({
 
 const productCreateSchema = z.object({
   name: z.string().trim().min(2).max(80),
+  nameAr: z.string().trim().max(80).optional().or(z.literal("")),
+  nameRu: z.string().trim().max(80).optional().or(z.literal("")),
   styleCode: z
     .string()
     .trim()
@@ -354,6 +365,8 @@ export async function createStaffProduct(req: Request, res: Response) {
     const created = await tx.product.create({
       data: {
         name: input.name,
+        nameAr: input.nameAr?.trim() || null,
+        nameRu: input.nameRu?.trim() || null,
         slug,
         styleCode,
         description: input.description,
@@ -690,6 +703,8 @@ export async function updateStaffCompare(
 
 const descriptionSchema = z.object({
   description: z.string().trim().min(8).max(800),
+  descriptionAr: z.string().trim().max(800).optional().or(z.literal("")),
+  descriptionRu: z.string().trim().max(800).optional().or(z.literal("")),
 });
 
 export async function updateStaffDescription(
@@ -702,11 +717,21 @@ export async function updateStaffDescription(
   const input = descriptionSchema.parse(req.body);
   const existing = await prisma.product.findUnique({ where: { id } });
   if (!existing) throw new HttpError(404, "That piece is not on the desk.");
-  if (existing.description === input.description)
+  const descriptionAr = input.descriptionAr?.trim() || null;
+  const descriptionRu = input.descriptionRu?.trim() || null;
+  if (
+    existing.description === input.description &&
+    (existing.descriptionAr || null) === descriptionAr &&
+    (existing.descriptionRu || null) === descriptionRu
+  )
     return presentedProduct(existing.id);
   const product = await prisma.product.update({
     where: { id: existing.id },
-    data: { description: input.description },
+    data: {
+      description: input.description,
+      descriptionAr,
+      descriptionRu,
+    },
   });
   await prisma.auditLog.create({
     data: {
@@ -799,6 +824,8 @@ export async function updateStaffStyleCode(
 
 const nameSchema = z.object({
   name: z.string().trim().min(2).max(80),
+  nameAr: z.string().trim().max(80).optional().or(z.literal("")),
+  nameRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffName(req: Request, res: Response, id: string) {
@@ -807,10 +834,17 @@ export async function updateStaffName(req: Request, res: Response, id: string) {
   const input = nameSchema.parse(req.body);
   const existing = await prisma.product.findUnique({ where: { id } });
   if (!existing) throw new HttpError(404, "That piece is not on the desk.");
-  if (existing.name === input.name) return presentedProduct(existing.id);
+  const nameAr = input.nameAr?.trim() || null;
+  const nameRu = input.nameRu?.trim() || null;
+  if (
+    existing.name === input.name &&
+    (existing.nameAr || null) === nameAr &&
+    (existing.nameRu || null) === nameRu
+  )
+    return presentedProduct(existing.id);
   const product = await prisma.product.update({
     where: { id: existing.id },
-    data: { name: input.name },
+    data: { name: input.name, nameAr, nameRu },
   });
   await prisma.auditLog.create({
     data: {
@@ -1359,7 +1393,12 @@ export async function publicColors() {
     where: { isActive: true },
     orderBy: { sortOrder: "asc" },
   });
-  return rows.map((row) => ({ name: row.name, hex: row.hex }));
+  return rows.map((row) => ({
+    name: row.name,
+    nameAr: row.nameAr || undefined,
+    nameRu: row.nameRu || undefined,
+    hex: row.hex,
+  }));
 }
 
 export async function staffColors(req: Request, res: Response) {
@@ -1371,6 +1410,8 @@ export async function staffColors(req: Request, res: Response) {
 
 const colorCreateSchema = z.object({
   name: z.string().trim().min(2).max(40),
+  nameAr: z.string().trim().max(40).optional().or(z.literal("")),
+  nameRu: z.string().trim().max(40).optional().or(z.literal("")),
   hex: z
     .string()
     .trim()
@@ -1387,6 +1428,8 @@ export async function createStaffColor(req: Request, res: Response) {
   const color = await prisma.color.create({
     data: {
       name: input.name,
+      nameAr: input.nameAr?.trim() || null,
+      nameRu: input.nameRu?.trim() || null,
       hex: input.hex.toLowerCase(),
       sortOrder: (last?.sortOrder ?? -1) + 1,
       isActive: true,
@@ -1406,7 +1449,9 @@ export async function createStaffColor(req: Request, res: Response) {
 }
 
 const colorSchema = z.object({
-  isActive: z.boolean(),
+  isActive: z.boolean().optional(),
+  nameAr: z.string().trim().max(40).optional().or(z.literal("")),
+  nameRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffColor(
@@ -1419,8 +1464,22 @@ export async function updateStaffColor(
   const input = colorSchema.parse(req.body);
   const existing = await prisma.color.findUnique({ where: { id } });
   if (!existing) throw new HttpError(404, "That color is not on the desk.");
-  if (existing.isActive === input.isActive) return presentColor(existing);
-  if (!input.isActive) {
+  const nextActive = input.isActive ?? existing.isActive;
+  const nextNameAr =
+    input.nameAr === undefined
+      ? existing.nameAr
+      : input.nameAr.trim() || null;
+  const nextNameRu =
+    input.nameRu === undefined
+      ? existing.nameRu
+      : input.nameRu.trim() || null;
+  if (
+    existing.isActive === nextActive &&
+    (existing.nameAr || null) === nextNameAr &&
+    (existing.nameRu || null) === nextNameRu
+  )
+    return presentColor(existing);
+  if (!nextActive) {
     const others = await prisma.color.count({
       where: { isActive: true, id: { not: existing.id } },
     });
@@ -1429,7 +1488,11 @@ export async function updateStaffColor(
   }
   const color = await prisma.color.update({
     where: { id: existing.id },
-    data: { isActive: input.isActive },
+    data: {
+      isActive: nextActive,
+      nameAr: nextNameAr,
+      nameRu: nextNameRu,
+    },
   });
   await prisma.auditLog.create({
     data: {
@@ -1447,10 +1510,19 @@ export async function updateStaffColor(
 function presentColor(row: {
   id: string;
   name: string;
+  nameAr?: string | null;
+  nameRu?: string | null;
   hex: string;
   isActive: boolean;
 }) {
-  return { id: row.id, name: row.name, hex: row.hex, isActive: row.isActive };
+  return {
+    id: row.id,
+    name: row.name,
+    nameAr: row.nameAr || "",
+    nameRu: row.nameRu || "",
+    hex: row.hex,
+    isActive: row.isActive,
+  };
 }
 
 export async function publicFabrics() {
@@ -1619,7 +1691,11 @@ export async function staffCategories(req: Request, res: Response) {
 
 const categoryCreateSchema = z.object({
   name: z.string().trim().min(2).max(80),
+  nameAr: z.string().trim().max(80).optional().or(z.literal("")),
+  nameRu: z.string().trim().max(80).optional().or(z.literal("")),
   description: z.string().trim().min(8).max(280),
+  descriptionAr: z.string().trim().max(280).optional().or(z.literal("")),
+  descriptionRu: z.string().trim().max(280).optional().or(z.literal("")),
   slug: z
     .string()
     .trim()
@@ -1644,8 +1720,12 @@ export async function createStaffCategory(req: Request, res: Response) {
   const category = await prisma.category.create({
     data: {
       name: input.name,
+      nameAr: input.nameAr?.trim() || null,
+      nameRu: input.nameRu?.trim() || null,
       slug,
       description: input.description,
+      descriptionAr: input.descriptionAr?.trim() || null,
+      descriptionRu: input.descriptionRu?.trim() || null,
       isPublished: true,
       sortOrder: (last?.sortOrder ?? -1) + 1,
     },
@@ -1666,8 +1746,12 @@ export async function createStaffCategory(req: Request, res: Response) {
 function presentStaffCategory(row: {
   id: string;
   name: string;
+  nameAr?: string | null;
+  nameRu?: string | null;
   slug: string;
   description: string;
+  descriptionAr?: string | null;
+  descriptionRu?: string | null;
   imageUrl: string | null;
   isPublished: boolean;
   _count: { products: number };
@@ -1675,8 +1759,12 @@ function presentStaffCategory(row: {
   return {
     id: row.id,
     name: row.name,
+    nameAr: row.nameAr || "",
+    nameRu: row.nameRu || "",
     slug: row.slug,
     description: row.description,
+    descriptionAr: row.descriptionAr || "",
+    descriptionRu: row.descriptionRu || "",
     imageUrl: row.imageUrl,
     isPublished: row.isPublished,
     pieces: row._count.products,
@@ -1724,6 +1812,8 @@ export async function updateStaffCategory(
 
 const categoryLineSchema = z.object({
   description: z.string().trim().min(8).max(280),
+  descriptionAr: z.string().trim().max(280).optional().or(z.literal("")),
+  descriptionRu: z.string().trim().max(280).optional().or(z.literal("")),
 });
 
 export async function updateStaffCategoryLine(
@@ -1740,12 +1830,22 @@ export async function updateStaffCategoryLine(
   });
   if (!existing)
     throw new HttpError(404, "That collection is not on the desk.");
-  if (existing.description === input.description) {
+  const descriptionAr = input.descriptionAr?.trim() || null;
+  const descriptionRu = input.descriptionRu?.trim() || null;
+  if (
+    existing.description === input.description &&
+    (existing.descriptionAr || null) === descriptionAr &&
+    (existing.descriptionRu || null) === descriptionRu
+  ) {
     return presentStaffCategory(existing);
   }
   const category = await prisma.category.update({
     where: { id: existing.id },
-    data: { description: input.description },
+    data: {
+      description: input.description,
+      descriptionAr,
+      descriptionRu,
+    },
     include: { _count: { select: { products: true } } },
   });
   await prisma.auditLog.create({
@@ -1763,6 +1863,8 @@ export async function updateStaffCategoryLine(
 
 const categoryNameSchema = z.object({
   name: z.string().trim().min(2).max(80),
+  nameAr: z.string().trim().max(80).optional().or(z.literal("")),
+  nameRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffCategoryName(
@@ -1779,12 +1881,18 @@ export async function updateStaffCategoryName(
   });
   if (!existing)
     throw new HttpError(404, "That collection is not on the desk.");
-  if (existing.name === input.name) {
+  const nameAr = input.nameAr?.trim() || null;
+  const nameRu = input.nameRu?.trim() || null;
+  if (
+    existing.name === input.name &&
+    (existing.nameAr || null) === nameAr &&
+    (existing.nameRu || null) === nameRu
+  ) {
     return presentStaffCategory(existing);
   }
   const category = await prisma.category.update({
     where: { id: existing.id },
-    data: { name: input.name },
+    data: { name: input.name, nameAr, nameRu },
     include: { _count: { select: { products: true } } },
   });
   await prisma.auditLog.create({
@@ -1987,6 +2095,10 @@ function presentStaffPage(page: {
   slug: string;
   title: string;
   body: string;
+  titleAr?: string | null;
+  bodyAr?: string | null;
+  titleRu?: string | null;
+  bodyRu?: string | null;
   status: string;
 }) {
   return {
@@ -1994,6 +2106,10 @@ function presentStaffPage(page: {
     slug: page.slug,
     title: page.title,
     body: page.body,
+    titleAr: page.titleAr || "",
+    bodyAr: page.bodyAr || "",
+    titleRu: page.titleRu || "",
+    bodyRu: page.bodyRu || "",
     shown: page.status !== "DRAFT",
   };
 }
@@ -2002,29 +2118,74 @@ async function ensureHousePolicy(slug: string) {
   const seed = housePolicies.find(([key]) => key === slug);
   if (!seed) return null;
   const [, title, body] = seed;
-  return prisma.cmsPage.upsert({
-    where: { slug },
-    create: { slug, title, body, status: "PUBLISHED" },
-    update: {},
-  });
+  const locales = starterPolicyLocales[slug];
+  const existing = await prisma.cmsPage.findUnique({ where: { slug } });
+  if (!existing) {
+    return prisma.cmsPage.create({
+      data: {
+        slug,
+        title,
+        body,
+        status: "PUBLISHED",
+        ...(locales
+          ? {
+              titleAr: locales.titleAr,
+              bodyAr: locales.bodyAr,
+              titleRu: locales.titleRu,
+              bodyRu: locales.bodyRu,
+            }
+          : {}),
+      },
+    });
+  }
+  if (
+    locales &&
+    (!existing.titleAr || !existing.bodyAr || !existing.titleRu || !existing.bodyRu)
+  ) {
+    return prisma.cmsPage.update({
+      where: { slug },
+      data: {
+        titleAr: existing.titleAr || locales.titleAr,
+        bodyAr: existing.bodyAr || locales.bodyAr,
+        titleRu: existing.titleRu || locales.titleRu,
+        bodyRu: existing.bodyRu || locales.bodyRu,
+      },
+    });
+  }
+  return existing;
 }
 
 async function ensureHousePolicies() {
-  for (const [slug, title, body] of housePolicies) {
-    await prisma.cmsPage.upsert({
-      where: { slug },
-      create: { slug, title, body, status: "PUBLISHED" },
-      update: {},
-    });
+  for (const [slug] of housePolicies) {
+    await ensureHousePolicy(slug);
   }
 }
 
-export async function publicPage(slug: string) {
+export async function publicPage(slug: string, locale: "en" | "ar" | "ru" = "en") {
   let page = await prisma.cmsPage.findUnique({ where: { slug } });
   if (!page) page = await ensureHousePolicy(slug);
   if (!page || page.status === "DRAFT")
     throw new HttpError(404, "This page is not in the house.");
-  return { title: page.title, body: page.body };
+  const title =
+    locale === "ar"
+      ? page.titleAr?.trim() || page.title
+      : locale === "ru"
+        ? page.titleRu?.trim() || page.title
+        : page.title;
+  const body =
+    locale === "ar"
+      ? page.bodyAr?.trim() || page.body
+      : locale === "ru"
+        ? page.bodyRu?.trim() || page.body
+        : page.body;
+  return {
+    title,
+    body,
+    titleAr: page.titleAr || "",
+    bodyAr: page.bodyAr || "",
+    titleRu: page.titleRu || "",
+    bodyRu: page.bodyRu || "",
+  };
 }
 
 export async function staffPages(req: Request, res: Response) {
@@ -2069,6 +2230,8 @@ export async function updateStaffPage(req: Request, res: Response, id: string) {
 
 const pageTitleSchema = z.object({
   title: z.string().trim().min(2).max(80),
+  titleAr: z.string().trim().max(80).optional().or(z.literal("")),
+  titleRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffPageTitle(
@@ -2081,10 +2244,13 @@ export async function updateStaffPageTitle(
   const input = pageTitleSchema.parse(req.body);
   const existing = await prisma.cmsPage.findUnique({ where: { id } });
   if (!existing) throw new HttpError(404, "That draft is not on the desk.");
-  if (existing.title === input.title) return presentStaffPage(existing);
   const page = await prisma.cmsPage.update({
     where: { id: existing.id },
-    data: { title: input.title },
+    data: {
+      title: input.title,
+      titleAr: input.titleAr?.trim() || null,
+      titleRu: input.titleRu?.trim() || null,
+    },
   });
   await prisma.auditLog.create({
     data: {
@@ -2100,7 +2266,9 @@ export async function updateStaffPageTitle(
 }
 
 const pageLineSchema = z.object({
-  body: z.string().trim().min(8).max(800),
+  body: z.string().trim().min(8).max(8000),
+  bodyAr: z.string().trim().max(8000).optional().or(z.literal("")),
+  bodyRu: z.string().trim().max(8000).optional().or(z.literal("")),
 });
 
 export async function updateStaffPageLine(
@@ -2113,10 +2281,13 @@ export async function updateStaffPageLine(
   const input = pageLineSchema.parse(req.body);
   const existing = await prisma.cmsPage.findUnique({ where: { id } });
   if (!existing) throw new HttpError(404, "That draft is not on the desk.");
-  if (existing.body === input.body) return presentStaffPage(existing);
   const page = await prisma.cmsPage.update({
     where: { id: existing.id },
-    data: { body: input.body },
+    data: {
+      body: input.body,
+      bodyAr: input.bodyAr?.trim() || null,
+      bodyRu: input.bodyRu?.trim() || null,
+    },
   });
   await prisma.auditLog.create({
     data: {
@@ -2208,7 +2379,19 @@ export async function publicHours() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "hours" },
   });
-  return { line: readHours(setting?.value) };
+  const raw = setting?.value;
+  const line = readHours(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffHours(req: Request, res: Response) {
@@ -2219,6 +2402,8 @@ export async function staffHours(req: Request, res: Response) {
 
 const hoursSchema = z.object({
   line: z.string().trim().min(8).max(160),
+  lineAr: z.string().trim().max(160).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(160).optional().or(z.literal("")),
 });
 
 export async function updateStaffHours(req: Request, res: Response) {
@@ -2226,11 +2411,18 @@ export async function updateStaffHours(req: Request, res: Response) {
   if (!actor) return null;
   const input = hoursSchema.parse(req.body);
   const current = await publicHours();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "hours" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "hours" },
-    update: { value: { line: input.line } },
-    create: { key: "hours", value: { line: input.line } },
+    update: { value },
+    create: { key: "hours", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -2242,7 +2434,7 @@ export async function updateStaffHours(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseAddress =
@@ -2266,7 +2458,19 @@ export async function publicAddress() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "address" },
   });
-  return { line: readAddress(setting?.value) };
+  const raw = setting?.value;
+  const line = readAddress(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffAddress(req: Request, res: Response) {
@@ -2277,6 +2481,8 @@ export async function staffAddress(req: Request, res: Response) {
 
 const addressSchema = z.object({
   line: z.string().trim().min(8).max(160),
+  lineAr: z.string().trim().max(160).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(160).optional().or(z.literal("")),
 });
 
 export async function updateStaffAddress(req: Request, res: Response) {
@@ -2284,11 +2490,18 @@ export async function updateStaffAddress(req: Request, res: Response) {
   if (!actor) return null;
   const input = addressSchema.parse(req.body);
   const current = await publicAddress();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "address" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "address" },
-    update: { value: { line: input.line } },
-    create: { key: "address", value: { line: input.line } },
+    update: { value },
+    create: { key: "address", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -2300,7 +2513,7 @@ export async function updateStaffAddress(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const housePhone = "+971 50 540 6077";
@@ -2330,7 +2543,19 @@ export async function publicPhone() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "phone" },
   });
-  return { line: readPhone(setting?.value) };
+  const raw = setting?.value;
+  const line = readPhone(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffPhone(req: Request, res: Response) {
@@ -2341,6 +2566,8 @@ export async function staffPhone(req: Request, res: Response) {
 
 const phoneSchema = z.object({
   line: z.string().trim().min(8).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffPhone(req: Request, res: Response) {
@@ -2350,11 +2577,18 @@ export async function updateStaffPhone(req: Request, res: Response) {
   if (!usablePhone(input.line))
     throw new HttpError(400, "Write the phone with the country code.");
   const current = await publicPhone();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "phone" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "phone" },
-    update: { value: { line: input.line } },
-    create: { key: "phone", value: { line: input.line } },
+    update: { value },
+    create: { key: "phone", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -2366,7 +2600,7 @@ export async function updateStaffPhone(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseInstagram = "https://www.instagram.com/peris_uae/";
@@ -2407,7 +2641,19 @@ export async function publicInstagram() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "instagram" },
   });
-  return { line: readInstagram(setting?.value) };
+  const raw = setting?.value;
+  const line = readInstagram(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffInstagram(req: Request, res: Response) {
@@ -2418,6 +2664,8 @@ export async function staffInstagram(req: Request, res: Response) {
 
 const instagramSchema = z.object({
   line: z.string().trim().min(8).max(120),
+  lineAr: z.string().trim().max(120).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(120).optional().or(z.literal("")),
 });
 
 export async function updateStaffInstagram(req: Request, res: Response) {
@@ -2427,11 +2675,18 @@ export async function updateStaffInstagram(req: Request, res: Response) {
   if (!usableInstagram(input.line))
     throw new HttpError(400, "Write the Instagram address.");
   const current = await publicInstagram();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "instagram" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "instagram" },
-    update: { value: { line: input.line } },
-    create: { key: "instagram", value: { line: input.line } },
+    update: { value },
+    create: { key: "instagram", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -2443,7 +2698,7 @@ export async function updateStaffInstagram(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseFacebook = "https://www.facebook.com/perisdubai";
@@ -2481,7 +2736,19 @@ export async function publicFacebook() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "facebook" },
   });
-  return { line: readFacebook(setting?.value) };
+  const raw = setting?.value;
+  const line = readFacebook(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffFacebook(req: Request, res: Response) {
@@ -2492,6 +2759,8 @@ export async function staffFacebook(req: Request, res: Response) {
 
 const facebookSchema = z.object({
   line: z.string().trim().min(8).max(120),
+  lineAr: z.string().trim().max(120).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(120).optional().or(z.literal("")),
 });
 
 export async function updateStaffFacebook(req: Request, res: Response) {
@@ -2501,11 +2770,18 @@ export async function updateStaffFacebook(req: Request, res: Response) {
   if (!usableFacebook(input.line))
     throw new HttpError(400, "Write the Facebook address.");
   const current = await publicFacebook();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "facebook" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "facebook" },
-    update: { value: { line: input.line } },
-    create: { key: "facebook", value: { line: input.line } },
+    update: { value },
+    create: { key: "facebook", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -2517,7 +2793,7 @@ export async function updateStaffFacebook(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseMaps = "https://maps.app.goo.gl/YdjuY6Nqnad2rpD36";
@@ -2557,7 +2833,19 @@ export async function publicMaps() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "maps" },
   });
-  return { line: readMaps(setting?.value) };
+  const raw = setting?.value;
+  const line = readMaps(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffMaps(req: Request, res: Response) {
@@ -2568,6 +2856,8 @@ export async function staffMaps(req: Request, res: Response) {
 
 const mapsSchema = z.object({
   line: z.string().trim().min(8).max(200),
+  lineAr: z.string().trim().max(200).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(200).optional().or(z.literal("")),
 });
 
 export async function updateStaffMaps(req: Request, res: Response) {
@@ -2577,11 +2867,18 @@ export async function updateStaffMaps(req: Request, res: Response) {
   if (!usableMaps(input.line))
     throw new HttpError(400, "Write the Google Maps address.");
   const current = await publicMaps();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "maps" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "maps" },
-    update: { value: { line: input.line } },
-    create: { key: "maps", value: { line: input.line } },
+    update: { value },
+    create: { key: "maps", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -2593,13 +2890,13 @@ export async function updateStaffMaps(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseParent = "Lamasat Jawhareya";
 
 function usableParent(line: string) {
-  return /^[A-Za-z][A-Za-z .'-]{1,39}$/.test(line);
+  return /^\S[\s\S]{1,39}$/.test(line);
 }
 
 function readParent(value: unknown) {
@@ -2620,7 +2917,19 @@ export async function publicParent() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "parent" },
   });
-  return { line: readParent(setting?.value) };
+  const raw = setting?.value;
+  const line = readParent(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffParent(req: Request, res: Response) {
@@ -2631,6 +2940,8 @@ export async function staffParent(req: Request, res: Response) {
 
 const parentSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffParent(req: Request, res: Response) {
@@ -2640,11 +2951,18 @@ export async function updateStaffParent(req: Request, res: Response) {
   if (!usableParent(input.line))
     throw new HttpError(400, "Write the parent house.");
   const current = await publicParent();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "parent" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "parent" },
-    update: { value: { line: input.line } },
-    create: { key: "parent", value: { line: input.line } },
+    update: { value },
+    create: { key: "parent", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -2656,7 +2974,7 @@ export async function updateStaffParent(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseStory =
@@ -2666,7 +2984,7 @@ function usableStory(line: string) {
   return (
     line.length >= 40 &&
     line.length <= 800 &&
-    /^[A-Za-z]/.test(line) &&
+    /^\S/.test(line) &&
     /[.!?]$/.test(line) &&
     !/[\r\n]/.test(line)
   );
@@ -2690,7 +3008,19 @@ export async function publicStory() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "story" },
   });
-  return { line: readStory(setting?.value) };
+  const raw = setting?.value;
+  const line = readStory(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffStory(req: Request, res: Response) {
@@ -2701,6 +3031,8 @@ export async function staffStory(req: Request, res: Response) {
 
 const storySchema = z.object({
   line: z.string().trim().min(40).max(800),
+  lineAr: z.string().trim().max(800).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(800).optional().or(z.literal("")),
 });
 
 export async function updateStaffStory(req: Request, res: Response) {
@@ -2710,11 +3042,18 @@ export async function updateStaffStory(req: Request, res: Response) {
   if (!usableStory(input.line))
     throw new HttpError(400, "Write the about story.");
   const current = await publicStory();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "story" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "story" },
-    update: { value: { line: input.line } },
-    create: { key: "story", value: { line: input.line } },
+    update: { value },
+    create: { key: "story", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -2726,7 +3065,7 @@ export async function updateStaffStory(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseWelcome =
@@ -2736,7 +3075,7 @@ function usableWelcome(line: string) {
   return (
     line.length >= 40 &&
     line.length <= 400 &&
-    /^[A-Za-z]/.test(line) &&
+    /^\S/.test(line) &&
     /[.!?]$/.test(line) &&
     !/[\r\n]/.test(line)
   );
@@ -2760,7 +3099,19 @@ export async function publicWelcome() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "welcome" },
   });
-  return { line: readWelcome(setting?.value) };
+  const raw = setting?.value;
+  const line = readWelcome(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffWelcome(req: Request, res: Response) {
@@ -2771,6 +3122,8 @@ export async function staffWelcome(req: Request, res: Response) {
 
 const welcomeSchema = z.object({
   line: z.string().trim().min(40).max(400),
+  lineAr: z.string().trim().max(400).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(400).optional().or(z.literal("")),
 });
 
 export async function updateStaffWelcome(req: Request, res: Response) {
@@ -2780,11 +3133,18 @@ export async function updateStaffWelcome(req: Request, res: Response) {
   if (!usableWelcome(input.line))
     throw new HttpError(400, "Write the contact welcome.");
   const current = await publicWelcome();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "welcome" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "welcome" },
-    update: { value: { line: input.line } },
-    create: { key: "welcome", value: { line: input.line } },
+    update: { value },
+    create: { key: "welcome", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -2796,7 +3156,7 @@ export async function updateStaffWelcome(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseHero = "Elegance, Meticulously Tailored.";
@@ -2805,7 +3165,7 @@ function usableHero(line: string) {
   return (
     line.length >= 12 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*\.$/.test(line)
+    /^\S[\s\S]*\.$/.test(line)
   );
 }
 
@@ -2827,7 +3187,19 @@ export async function publicHero() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "hero" },
   });
-  return { line: readHero(setting?.value) };
+  const raw = setting?.value;
+  const line = readHero(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffHero(req: Request, res: Response) {
@@ -2838,6 +3210,8 @@ export async function staffHero(req: Request, res: Response) {
 
 const heroSchema = z.object({
   line: z.string().trim().min(12).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffHero(req: Request, res: Response) {
@@ -2847,11 +3221,18 @@ export async function updateStaffHero(req: Request, res: Response) {
   if (!usableHero(input.line))
     throw new HttpError(400, "Write the homepage line.");
   const current = await publicHero();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "hero" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "hero" },
-    update: { value: { line: input.line } },
-    create: { key: "hero", value: { line: input.line } },
+    update: { value },
+    create: { key: "hero", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -2863,7 +3244,7 @@ export async function updateStaffHero(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseIntro =
@@ -2873,7 +3254,7 @@ function usableIntro(line: string) {
   return (
     line.length >= 40 &&
     line.length <= 400 &&
-    /^[A-Za-z]/.test(line) &&
+    /^\S/.test(line) &&
     /[.!?]$/.test(line) &&
     !/[\r\n]/.test(line)
   );
@@ -2897,7 +3278,19 @@ export async function publicIntro() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "intro" },
   });
-  return { line: readIntro(setting?.value) };
+  const raw = setting?.value;
+  const line = readIntro(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffIntro(req: Request, res: Response) {
@@ -2908,6 +3301,8 @@ export async function staffIntro(req: Request, res: Response) {
 
 const introSchema = z.object({
   line: z.string().trim().min(40).max(400),
+  lineAr: z.string().trim().max(400).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(400).optional().or(z.literal("")),
 });
 
 export async function updateStaffIntro(req: Request, res: Response) {
@@ -2917,11 +3312,18 @@ export async function updateStaffIntro(req: Request, res: Response) {
   if (!usableIntro(input.line))
     throw new HttpError(400, "Write the homepage introduction.");
   const current = await publicIntro();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "intro" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "intro" },
-    update: { value: { line: input.line } },
-    create: { key: "intro", value: { line: input.line } },
+    update: { value },
+    create: { key: "intro", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -2933,7 +3335,7 @@ export async function updateStaffIntro(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseHeading = "Wearable art, cut in Dubai";
@@ -2942,7 +3344,7 @@ function usableHeading(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line)
+    /^\S[\s\S]*\S$/.test(line)
   );
 }
 
@@ -2964,7 +3366,19 @@ export async function publicHeading() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "heading" },
   });
-  return { line: readHeading(setting?.value) };
+  const raw = setting?.value;
+  const line = readHeading(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffHeading(req: Request, res: Response) {
@@ -2975,6 +3389,8 @@ export async function staffHeading(req: Request, res: Response) {
 
 const headingSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffHeading(req: Request, res: Response) {
@@ -2984,11 +3400,18 @@ export async function updateStaffHeading(req: Request, res: Response) {
   if (!usableHeading(input.line))
     throw new HttpError(400, "Write the story heading.");
   const current = await publicHeading();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "heading" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "heading" },
-    update: { value: { line: input.line } },
-    create: { key: "heading", value: { line: input.line } },
+    update: { value },
+    create: { key: "heading", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -3000,7 +3423,7 @@ export async function updateStaffHeading(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseFitting = "What the fitting room is built on";
@@ -3009,7 +3432,7 @@ function usableFitting(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line)
+    /^\S[\s\S]*\S$/.test(line)
   );
 }
 
@@ -3031,7 +3454,19 @@ export async function publicFitting() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "fitting" },
   });
-  return { line: readFitting(setting?.value) };
+  const raw = setting?.value;
+  const line = readFitting(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffFitting(req: Request, res: Response) {
@@ -3042,6 +3477,8 @@ export async function staffFitting(req: Request, res: Response) {
 
 const fittingSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffFitting(req: Request, res: Response) {
@@ -3051,11 +3488,18 @@ export async function updateStaffFitting(req: Request, res: Response) {
   if (!usableFitting(input.line))
     throw new HttpError(400, "Write the fitting heading.");
   const current = await publicFitting();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "fitting" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "fitting" },
-    update: { value: { line: input.line } },
-    create: { key: "fitting", value: { line: input.line } },
+    update: { value },
+    create: { key: "fitting", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -3067,7 +3511,7 @@ export async function updateStaffFitting(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseTailoring = "Bespoke Tailoring";
@@ -3076,7 +3520,7 @@ function usableTailoring(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line)
+    /^\S[\s\S]*\S$/.test(line)
   );
 }
 
@@ -3098,7 +3542,19 @@ export async function publicTailoring() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "tailoring" },
   });
-  return { line: readTailoring(setting?.value) };
+  const raw = setting?.value;
+  const line = readTailoring(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffTailoring(req: Request, res: Response) {
@@ -3109,6 +3565,8 @@ export async function staffTailoring(req: Request, res: Response) {
 
 const tailoringSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffTailoring(req: Request, res: Response) {
@@ -3118,11 +3576,18 @@ export async function updateStaffTailoring(req: Request, res: Response) {
   if (!usableTailoring(input.line))
     throw new HttpError(400, "Write the tailoring title.");
   const current = await publicTailoring();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "tailoring" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "tailoring" },
-    update: { value: { line: input.line } },
-    create: { key: "tailoring", value: { line: input.line } },
+    update: { value },
+    create: { key: "tailoring", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -3134,7 +3599,7 @@ export async function updateStaffTailoring(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const housePrecision =
@@ -3144,7 +3609,7 @@ function usablePrecision(line: string) {
   return (
     line.length >= 40 &&
     line.length <= 400 &&
-    /^[A-Za-z]/.test(line) &&
+    /^\S/.test(line) &&
     /[.!?]$/.test(line) &&
     !/[\r\n]/.test(line)
   );
@@ -3168,7 +3633,19 @@ export async function publicPrecision() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "precision" },
   });
-  return { line: readPrecision(setting?.value) };
+  const raw = setting?.value;
+  const line = readPrecision(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffPrecision(req: Request, res: Response) {
@@ -3179,6 +3656,8 @@ export async function staffPrecision(req: Request, res: Response) {
 
 const precisionSchema = z.object({
   line: z.string().trim().min(40).max(400),
+  lineAr: z.string().trim().max(400).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(400).optional().or(z.literal("")),
 });
 
 export async function updateStaffPrecision(req: Request, res: Response) {
@@ -3188,11 +3667,18 @@ export async function updateStaffPrecision(req: Request, res: Response) {
   if (!usablePrecision(input.line))
     throw new HttpError(400, "Write the tailoring line.");
   const current = await publicPrecision();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "precision" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "precision" },
-    update: { value: { line: input.line } },
-    create: { key: "precision", value: { line: input.line } },
+    update: { value },
+    create: { key: "precision", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -3204,7 +3690,7 @@ export async function updateStaffPrecision(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const housePremium = "Premium Fabrics";
@@ -3213,7 +3699,7 @@ function usablePremium(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line)
+    /^\S[\s\S]*\S$/.test(line)
   );
 }
 
@@ -3235,7 +3721,19 @@ export async function publicPremium() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "premium" },
   });
-  return { line: readPremium(setting?.value) };
+  const raw = setting?.value;
+  const line = readPremium(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffPremium(req: Request, res: Response) {
@@ -3246,6 +3744,8 @@ export async function staffPremium(req: Request, res: Response) {
 
 const premiumSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffPremium(req: Request, res: Response) {
@@ -3255,11 +3755,18 @@ export async function updateStaffPremium(req: Request, res: Response) {
   if (!usablePremium(input.line))
     throw new HttpError(400, "Write the premium title.");
   const current = await publicPremium();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "premium" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "premium" },
-    update: { value: { line: input.line } },
-    create: { key: "premium", value: { line: input.line } },
+    update: { value },
+    create: { key: "premium", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -3271,7 +3778,7 @@ export async function updateStaffPremium(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseHandpick =
@@ -3281,7 +3788,7 @@ function usableHandpick(line: string) {
   return (
     line.length >= 40 &&
     line.length <= 400 &&
-    /^[A-Za-z]/.test(line) &&
+    /^\S/.test(line) &&
     /[.!?]$/.test(line) &&
     !/[\r\n]/.test(line)
   );
@@ -3305,7 +3812,19 @@ export async function publicHandpick() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "handpick" },
   });
-  return { line: readHandpick(setting?.value) };
+  const raw = setting?.value;
+  const line = readHandpick(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffHandpick(req: Request, res: Response) {
@@ -3316,6 +3835,8 @@ export async function staffHandpick(req: Request, res: Response) {
 
 const handpickSchema = z.object({
   line: z.string().trim().min(40).max(400),
+  lineAr: z.string().trim().max(400).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(400).optional().or(z.literal("")),
 });
 
 export async function updateStaffHandpick(req: Request, res: Response) {
@@ -3325,11 +3846,18 @@ export async function updateStaffHandpick(req: Request, res: Response) {
   if (!usableHandpick(input.line))
     throw new HttpError(400, "Write the premium line.");
   const current = await publicHandpick();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "handpick" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "handpick" },
-    update: { value: { line: input.line } },
-    create: { key: "handpick", value: { line: input.line } },
+    update: { value },
+    create: { key: "handpick", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -3341,7 +3869,7 @@ export async function updateStaffHandpick(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseCraftsmanship = "Master Craftsmanship";
@@ -3350,7 +3878,7 @@ function usableCraftsmanship(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line)
+    /^\S[\s\S]*\S$/.test(line)
   );
 }
 
@@ -3372,7 +3900,19 @@ export async function publicCraftsmanship() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "craftsmanship" },
   });
-  return { line: readCraftsmanship(setting?.value) };
+  const raw = setting?.value;
+  const line = readCraftsmanship(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffCraftsmanship(req: Request, res: Response) {
@@ -3383,6 +3923,8 @@ export async function staffCraftsmanship(req: Request, res: Response) {
 
 const craftsmanshipSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffCraftsmanship(req: Request, res: Response) {
@@ -3392,11 +3934,18 @@ export async function updateStaffCraftsmanship(req: Request, res: Response) {
   if (!usableCraftsmanship(input.line))
     throw new HttpError(400, "Write the craftsmanship title.");
   const current = await publicCraftsmanship();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "craftsmanship" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "craftsmanship" },
-    update: { value: { line: input.line } },
-    create: { key: "craftsmanship", value: { line: input.line } },
+    update: { value },
+    create: { key: "craftsmanship", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -3408,7 +3957,7 @@ export async function updateStaffCraftsmanship(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseDetail =
@@ -3418,7 +3967,7 @@ function usableDetail(line: string) {
   return (
     line.length >= 40 &&
     line.length <= 400 &&
-    /^[A-Za-z]/.test(line) &&
+    /^\S/.test(line) &&
     /[.!?]$/.test(line) &&
     !/[\r\n]/.test(line)
   );
@@ -3442,7 +3991,19 @@ export async function publicDetail() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "detail" },
   });
-  return { line: readDetail(setting?.value) };
+  const raw = setting?.value;
+  const line = readDetail(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffDetail(req: Request, res: Response) {
@@ -3453,6 +4014,8 @@ export async function staffDetail(req: Request, res: Response) {
 
 const detailSchema = z.object({
   line: z.string().trim().min(40).max(400),
+  lineAr: z.string().trim().max(400).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(400).optional().or(z.literal("")),
 });
 
 export async function updateStaffDetail(req: Request, res: Response) {
@@ -3462,11 +4025,18 @@ export async function updateStaffDetail(req: Request, res: Response) {
   if (!usableDetail(input.line))
     throw new HttpError(400, "Write the craftsmanship line.");
   const current = await publicDetail();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "detail" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "detail" },
-    update: { value: { line: input.line } },
-    create: { key: "detail", value: { line: input.line } },
+    update: { value },
+    create: { key: "detail", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -3478,7 +4048,7 @@ export async function updateStaffDetail(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseSample = "Sample notes";
@@ -3487,7 +4057,7 @@ function usableSample(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line)
+    /^\S[\s\S]*\S$/.test(line)
   );
 }
 
@@ -3509,7 +4079,19 @@ export async function publicSample() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "sample" },
   });
-  return { line: readSample(setting?.value) };
+  const raw = setting?.value;
+  const line = readSample(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffSample(req: Request, res: Response) {
@@ -3520,6 +4102,8 @@ export async function staffSample(req: Request, res: Response) {
 
 const sampleSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffSample(req: Request, res: Response) {
@@ -3529,11 +4113,18 @@ export async function updateStaffSample(req: Request, res: Response) {
   if (!usableSample(input.line))
     throw new HttpError(400, "Write the sample notes.");
   const current = await publicSample();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "sample" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "sample" },
-    update: { value: { line: input.line } },
-    create: { key: "sample", value: { line: input.line } },
+    update: { value },
+    create: { key: "sample", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -3545,7 +4136,7 @@ export async function updateStaffSample(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseHem =
@@ -3555,7 +4146,7 @@ function usableHem(line: string) {
   return (
     line.length >= 40 &&
     line.length <= 400 &&
-    /^[A-Za-z]/.test(line) &&
+    /^\S/.test(line) &&
     /[.!?]$/.test(line) &&
     !/[\r\n]/.test(line)
   );
@@ -3579,7 +4170,19 @@ export async function publicHem() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "hem" },
   });
-  return { line: readHem(setting?.value) };
+  const raw = setting?.value;
+  const line = readHem(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffHem(req: Request, res: Response) {
@@ -3590,6 +4193,8 @@ export async function staffHem(req: Request, res: Response) {
 
 const hemSchema = z.object({
   line: z.string().trim().min(40).max(400),
+  lineAr: z.string().trim().max(400).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(400).optional().or(z.literal("")),
 });
 
 export async function updateStaffHem(req: Request, res: Response) {
@@ -3598,11 +4203,18 @@ export async function updateStaffHem(req: Request, res: Response) {
   const input = hemSchema.parse(req.body);
   if (!usableHem(input.line)) throw new HttpError(400, "Write the first note.");
   const current = await publicHem();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "hem" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "hem" },
-    update: { value: { line: input.line } },
-    create: { key: "hem", value: { line: input.line } },
+    update: { value },
+    create: { key: "hem", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -3614,7 +4226,7 @@ export async function updateStaffHem(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseSketch =
@@ -3624,7 +4236,7 @@ function usableSketch(line: string) {
   return (
     line.length >= 40 &&
     line.length <= 400 &&
-    /^[A-Za-z]/.test(line) &&
+    /^\S/.test(line) &&
     /[.!?]$/.test(line) &&
     !/[\r\n]/.test(line)
   );
@@ -3648,7 +4260,19 @@ export async function publicSketch() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "sketch" },
   });
-  return { line: readSketch(setting?.value) };
+  const raw = setting?.value;
+  const line = readSketch(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffSketch(req: Request, res: Response) {
@@ -3659,6 +4283,8 @@ export async function staffSketch(req: Request, res: Response) {
 
 const sketchSchema = z.object({
   line: z.string().trim().min(40).max(400),
+  lineAr: z.string().trim().max(400).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(400).optional().or(z.literal("")),
 });
 
 export async function updateStaffSketch(req: Request, res: Response) {
@@ -3668,11 +4294,18 @@ export async function updateStaffSketch(req: Request, res: Response) {
   if (!usableSketch(input.line))
     throw new HttpError(400, "Write the second note.");
   const current = await publicSketch();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "sketch" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "sketch" },
-    update: { value: { line: input.line } },
-    create: { key: "sketch", value: { line: input.line } },
+    update: { value },
+    create: { key: "sketch", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -3684,7 +4317,7 @@ export async function updateStaffSketch(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseDay =
@@ -3694,7 +4327,7 @@ function usableDay(line: string) {
   return (
     line.length >= 40 &&
     line.length <= 400 &&
-    /^[A-Za-z]/.test(line) &&
+    /^\S/.test(line) &&
     /[.!?]$/.test(line) &&
     !/[\r\n]/.test(line)
   );
@@ -3718,7 +4351,19 @@ export async function publicDay() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "day" },
   });
-  return { line: readDay(setting?.value) };
+  const raw = setting?.value;
+  const line = readDay(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffDay(req: Request, res: Response) {
@@ -3729,6 +4374,8 @@ export async function staffDay(req: Request, res: Response) {
 
 const daySchema = z.object({
   line: z.string().trim().min(40).max(400),
+  lineAr: z.string().trim().max(400).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(400).optional().or(z.literal("")),
 });
 
 export async function updateStaffDay(req: Request, res: Response) {
@@ -3737,11 +4384,18 @@ export async function updateStaffDay(req: Request, res: Response) {
   const input = daySchema.parse(req.body);
   if (!usableDay(input.line)) throw new HttpError(400, "Write the third note.");
   const current = await publicDay();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "day" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "day" },
-    update: { value: { line: input.line } },
-    create: { key: "day", value: { line: input.line } },
+    update: { value },
+    create: { key: "day", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -3753,7 +4407,7 @@ export async function updateStaffDay(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseNotes = "Notes from the house";
@@ -3762,7 +4416,7 @@ function usableNotes(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line)
+    /^\S[\s\S]*\S$/.test(line)
   );
 }
 
@@ -3784,7 +4438,19 @@ export async function publicNotes() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "notes" },
   });
-  return { line: readNotes(setting?.value) };
+  const raw = setting?.value;
+  const line = readNotes(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffNotes(req: Request, res: Response) {
@@ -3795,6 +4461,8 @@ export async function staffNotes(req: Request, res: Response) {
 
 const notesSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffNotes(req: Request, res: Response) {
@@ -3804,11 +4472,18 @@ export async function updateStaffNotes(req: Request, res: Response) {
   if (!usableNotes(input.line))
     throw new HttpError(400, "Write the notes heading.");
   const current = await publicNotes();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "notes" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "notes" },
-    update: { value: { line: input.line } },
-    create: { key: "notes", value: { line: input.line } },
+    update: { value },
+    create: { key: "notes", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -3820,7 +4495,7 @@ export async function updateStaffNotes(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseList =
@@ -3830,7 +4505,7 @@ function usableList(line: string) {
   return (
     line.length >= 40 &&
     line.length <= 400 &&
-    /^[A-Za-z]/.test(line) &&
+    /^\S/.test(line) &&
     /[.!?]$/.test(line) &&
     !/[\r\n]/.test(line)
   );
@@ -3854,7 +4529,19 @@ export async function publicList() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "list" },
   });
-  return { line: readList(setting?.value) };
+  const raw = setting?.value;
+  const line = readList(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffList(req: Request, res: Response) {
@@ -3865,6 +4552,8 @@ export async function staffList(req: Request, res: Response) {
 
 const listSchema = z.object({
   line: z.string().trim().min(40).max(400),
+  lineAr: z.string().trim().max(400).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(400).optional().or(z.literal("")),
 });
 
 export async function updateStaffList(req: Request, res: Response) {
@@ -3874,11 +4563,18 @@ export async function updateStaffList(req: Request, res: Response) {
   if (!usableList(input.line))
     throw new HttpError(400, "Write the notes line.");
   const current = await publicList();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "list" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "list" },
-    update: { value: { line: input.line } },
-    create: { key: "list", value: { line: input.line } },
+    update: { value },
+    create: { key: "list", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -3890,7 +4586,7 @@ export async function updateStaffList(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseFooter =
@@ -3900,7 +4596,7 @@ function usableFooter(line: string) {
   return (
     line.length >= 40 &&
     line.length <= 400 &&
-    /^[A-Za-z]/.test(line) &&
+    /^\S/.test(line) &&
     /[.!?]$/.test(line) &&
     !/[\r\n]/.test(line)
   );
@@ -3924,7 +4620,19 @@ export async function publicFooter() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "footer" },
   });
-  return { line: readFooter(setting?.value) };
+  const raw = setting?.value;
+  const line = readFooter(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffFooter(req: Request, res: Response) {
@@ -3935,6 +4643,8 @@ export async function staffFooter(req: Request, res: Response) {
 
 const footerSchema = z.object({
   line: z.string().trim().min(40).max(400),
+  lineAr: z.string().trim().max(400).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(400).optional().or(z.literal("")),
 });
 
 export async function updateStaffFooter(req: Request, res: Response) {
@@ -3944,11 +4654,18 @@ export async function updateStaffFooter(req: Request, res: Response) {
   if (!usableFooter(input.line))
     throw new HttpError(400, "Write the footer line.");
   const current = await publicFooter();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "footer" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "footer" },
-    update: { value: { line: input.line } },
-    create: { key: "footer", value: { line: input.line } },
+    update: { value },
+    create: { key: "footer", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -3960,7 +4677,7 @@ export async function updateStaffFooter(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseWays = "Three ways to wear the house";
@@ -3969,7 +4686,7 @@ function usableWays(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line)
+    /^\S[\s\S]*\S$/.test(line)
   );
 }
 
@@ -3991,7 +4708,19 @@ export async function publicWays() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "ways" },
   });
-  return { line: readWays(setting?.value) };
+  const raw = setting?.value;
+  const line = readWays(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffWays(req: Request, res: Response) {
@@ -4002,6 +4731,8 @@ export async function staffWays(req: Request, res: Response) {
 
 const waysSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffWays(req: Request, res: Response) {
@@ -4011,11 +4742,18 @@ export async function updateStaffWays(req: Request, res: Response) {
   if (!usableWays(input.line))
     throw new HttpError(400, "Write the collection heading.");
   const current = await publicWays();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "ways" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "ways" },
-    update: { value: { line: input.line } },
-    create: { key: "ways", value: { line: input.line } },
+    update: { value },
+    create: { key: "ways", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -4027,7 +4765,7 @@ export async function updateStaffWays(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const housePieces = "Pieces the boutique keeps close";
@@ -4036,7 +4774,7 @@ function usablePieces(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line)
+    /^\S[\s\S]*\S$/.test(line)
   );
 }
 
@@ -4058,7 +4796,19 @@ export async function publicPieces() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "pieces" },
   });
-  return { line: readPieces(setting?.value) };
+  const raw = setting?.value;
+  const line = readPieces(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffPieces(req: Request, res: Response) {
@@ -4069,6 +4819,8 @@ export async function staffPieces(req: Request, res: Response) {
 
 const piecesSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffPieces(req: Request, res: Response) {
@@ -4078,11 +4830,18 @@ export async function updateStaffPieces(req: Request, res: Response) {
   if (!usablePieces(input.line))
     throw new HttpError(400, "Write the pieces heading.");
   const current = await publicPieces();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "pieces" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "pieces" },
-    update: { value: { line: input.line } },
-    create: { key: "pieces", value: { line: input.line } },
+    update: { value },
+    create: { key: "pieces", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -4094,7 +4853,7 @@ export async function updateStaffPieces(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseFollow = "Follow @peris_uae";
@@ -4103,7 +4862,7 @@ function usableFollow(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z0-9, .@'_-]*[A-Za-z0-9]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -4126,7 +4885,19 @@ export async function publicFollow() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "follow" },
   });
-  return { line: readFollow(setting?.value) };
+  const raw = setting?.value;
+  const line = readFollow(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffFollow(req: Request, res: Response) {
@@ -4137,6 +4908,8 @@ export async function staffFollow(req: Request, res: Response) {
 
 const followSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffFollow(req: Request, res: Response) {
@@ -4146,11 +4919,18 @@ export async function updateStaffFollow(req: Request, res: Response) {
   if (!usableFollow(input.line))
     throw new HttpError(400, "Write the follow heading.");
   const current = await publicFollow();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "follow" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "follow" },
-    update: { value: { line: input.line } },
-    create: { key: "follow", value: { line: input.line } },
+    update: { value },
+    create: { key: "follow", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -4162,7 +4942,7 @@ export async function updateStaffFollow(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseCity = "Dubai";
@@ -4171,7 +4951,7 @@ function usableCity(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -4194,7 +4974,19 @@ export async function publicCity() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "city" },
   });
-  return { line: readCity(setting?.value) };
+  const raw = setting?.value;
+  const line = readCity(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffCity(req: Request, res: Response) {
@@ -4205,6 +4997,8 @@ export async function staffCity(req: Request, res: Response) {
 
 const citySchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffCity(req: Request, res: Response) {
@@ -4214,11 +5008,18 @@ export async function updateStaffCity(req: Request, res: Response) {
   if (!usableCity(input.line))
     throw new HttpError(400, "Write the city line.");
   const current = await publicCity();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "city" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "city" },
-    update: { value: { line: input.line } },
-    create: { key: "city", value: { line: input.line } },
+    update: { value },
+    create: { key: "city", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -4230,7 +5031,7 @@ export async function updateStaffCity(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseCollect = "Collections";
@@ -4239,7 +5040,7 @@ function usableCollect(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -4262,7 +5063,19 @@ export async function publicCollect() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "collect" },
   });
-  return { line: readCollect(setting?.value) };
+  const raw = setting?.value;
+  const line = readCollect(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffCollect(req: Request, res: Response) {
@@ -4273,6 +5086,8 @@ export async function staffCollect(req: Request, res: Response) {
 
 const collectSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffCollect(req: Request, res: Response) {
@@ -4282,11 +5097,18 @@ export async function updateStaffCollect(req: Request, res: Response) {
   if (!usableCollect(input.line))
     throw new HttpError(400, "Write the collections eyebrow.");
   const current = await publicCollect();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "collect" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "collect" },
-    update: { value: { line: input.line } },
-    create: { key: "collect", value: { line: input.line } },
+    update: { value },
+    create: { key: "collect", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -4298,7 +5120,7 @@ export async function updateStaffCollect(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseCommission = "Commission";
@@ -4307,7 +5129,7 @@ function usableCommission(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -4330,7 +5152,19 @@ export async function publicCommission() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "commission" },
   });
-  return { line: readCommission(setting?.value) };
+  const raw = setting?.value;
+  const line = readCommission(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffCommission(req: Request, res: Response) {
@@ -4341,6 +5175,8 @@ export async function staffCommission(req: Request, res: Response) {
 
 const commissionSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffCommission(req: Request, res: Response) {
@@ -4350,11 +5186,18 @@ export async function updateStaffCommission(req: Request, res: Response) {
   if (!usableCommission(input.line))
     throw new HttpError(400, "Write the commission eyebrow.");
   const current = await publicCommission();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "commission" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "commission" },
-    update: { value: { line: input.line } },
-    create: { key: "commission", value: { line: input.line } },
+    update: { value },
+    create: { key: "commission", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -4366,7 +5209,7 @@ export async function updateStaffCommission(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseSellers = "Best sellers";
@@ -4375,7 +5218,7 @@ function usableSellers(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -4398,7 +5241,19 @@ export async function publicSellers() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "sellers" },
   });
-  return { line: readSellers(setting?.value) };
+  const raw = setting?.value;
+  const line = readSellers(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffSellers(req: Request, res: Response) {
@@ -4409,6 +5264,8 @@ export async function staffSellers(req: Request, res: Response) {
 
 const sellersSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffSellers(req: Request, res: Response) {
@@ -4418,11 +5275,18 @@ export async function updateStaffSellers(req: Request, res: Response) {
   if (!usableSellers(input.line))
     throw new HttpError(400, "Write the best sellers eyebrow.");
   const current = await publicSellers();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "sellers" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "sellers" },
-    update: { value: { line: input.line } },
-    create: { key: "sellers", value: { line: input.line } },
+    update: { value },
+    create: { key: "sellers", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -4434,7 +5298,7 @@ export async function updateStaffSellers(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseDebut = "New arrival";
@@ -4443,7 +5307,7 @@ function usableDebut(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -4466,7 +5330,19 @@ export async function publicDebut() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "debut" },
   });
-  return { line: readDebut(setting?.value) };
+  const raw = setting?.value;
+  const line = readDebut(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffDebut(req: Request, res: Response) {
@@ -4477,6 +5353,8 @@ export async function staffDebut(req: Request, res: Response) {
 
 const debutSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffDebut(req: Request, res: Response) {
@@ -4486,11 +5364,18 @@ export async function updateStaffDebut(req: Request, res: Response) {
   if (!usableDebut(input.line))
     throw new HttpError(400, "Write the new arrival eyebrow.");
   const current = await publicDebut();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "debut" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "debut" },
-    update: { value: { line: input.line } },
-    create: { key: "debut", value: { line: input.line } },
+    update: { value },
+    create: { key: "debut", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -4502,7 +5387,7 @@ export async function updateStaffDebut(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseAbode = "The house";
@@ -4511,7 +5396,7 @@ function usableAbode(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -4534,7 +5419,19 @@ export async function publicAbode() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "abode" },
   });
-  return { line: readAbode(setting?.value) };
+  const raw = setting?.value;
+  const line = readAbode(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffAbode(req: Request, res: Response) {
@@ -4545,6 +5442,8 @@ export async function staffAbode(req: Request, res: Response) {
 
 const abodeSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffAbode(req: Request, res: Response) {
@@ -4554,11 +5453,18 @@ export async function updateStaffAbode(req: Request, res: Response) {
   if (!usableAbode(input.line))
     throw new HttpError(400, "Write the house eyebrow.");
   const current = await publicAbode();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "abode" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "abode" },
-    update: { value: { line: input.line } },
-    create: { key: "abode", value: { line: input.line } },
+    update: { value },
+    create: { key: "abode", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -4570,7 +5476,7 @@ export async function updateStaffAbode(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseWhy = "Why PERIS";
@@ -4579,7 +5485,7 @@ function usableWhy(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -4602,7 +5508,19 @@ export async function publicWhy() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "why" },
   });
-  return { line: readWhy(setting?.value) };
+  const raw = setting?.value;
+  const line = readWhy(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffWhy(req: Request, res: Response) {
@@ -4613,6 +5531,8 @@ export async function staffWhy(req: Request, res: Response) {
 
 const whySchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffWhy(req: Request, res: Response) {
@@ -4622,11 +5542,18 @@ export async function updateStaffWhy(req: Request, res: Response) {
   if (!usableWhy(input.line))
     throw new HttpError(400, "Write the why PERIS eyebrow.");
   const current = await publicWhy();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "why" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "why" },
-    update: { value: { line: input.line } },
-    create: { key: "why", value: { line: input.line } },
+    update: { value },
+    create: { key: "why", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -4638,7 +5565,7 @@ export async function updateStaffWhy(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseSocial = "Instagram";
@@ -4647,7 +5574,7 @@ function usableSocial(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -4670,7 +5597,19 @@ export async function publicSocial() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "social" },
   });
-  return { line: readSocial(setting?.value) };
+  const raw = setting?.value;
+  const line = readSocial(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffSocial(req: Request, res: Response) {
@@ -4681,6 +5620,8 @@ export async function staffSocial(req: Request, res: Response) {
 
 const socialSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffSocial(req: Request, res: Response) {
@@ -4690,11 +5631,18 @@ export async function updateStaffSocial(req: Request, res: Response) {
   if (!usableSocial(input.line))
     throw new HttpError(400, "Write the Instagram eyebrow.");
   const current = await publicSocial();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "social" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "social" },
-    update: { value: { line: input.line } },
-    create: { key: "social", value: { line: input.line } },
+    update: { value },
+    create: { key: "social", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -4706,7 +5654,7 @@ export async function updateStaffSocial(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseTestimonials = "Testimonials";
@@ -4715,7 +5663,7 @@ function usableTestimonials(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -4738,7 +5686,19 @@ export async function publicTestimonials() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "testimonials" },
   });
-  return { line: readTestimonials(setting?.value) };
+  const raw = setting?.value;
+  const line = readTestimonials(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffTestimonials(req: Request, res: Response) {
@@ -4749,6 +5709,8 @@ export async function staffTestimonials(req: Request, res: Response) {
 
 const testimonialsSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffTestimonials(req: Request, res: Response) {
@@ -4758,11 +5720,18 @@ export async function updateStaffTestimonials(req: Request, res: Response) {
   if (!usableTestimonials(input.line))
     throw new HttpError(400, "Write the Testimonials eyebrow.");
   const current = await publicTestimonials();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "testimonials" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "testimonials" },
-    update: { value: { line: input.line } },
-    create: { key: "testimonials", value: { line: input.line } },
+    update: { value },
+    create: { key: "testimonials", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -4774,7 +5743,7 @@ export async function updateStaffTestimonials(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseCorrespondence = "Correspondence";
@@ -4783,7 +5752,7 @@ function usableCorrespondence(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -4806,7 +5775,19 @@ export async function publicCorrespondence() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "correspondence" },
   });
-  return { line: readCorrespondence(setting?.value) };
+  const raw = setting?.value;
+  const line = readCorrespondence(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffCorrespondence(req: Request, res: Response) {
@@ -4817,6 +5798,8 @@ export async function staffCorrespondence(req: Request, res: Response) {
 
 const correspondenceSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffCorrespondence(req: Request, res: Response) {
@@ -4826,11 +5809,18 @@ export async function updateStaffCorrespondence(req: Request, res: Response) {
   if (!usableCorrespondence(input.line))
     throw new HttpError(400, "Write the Correspondence eyebrow.");
   const current = await publicCorrespondence();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "correspondence" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "correspondence" },
-    update: { value: { line: input.line } },
-    create: { key: "correspondence", value: { line: input.line } },
+    update: { value },
+    create: { key: "correspondence", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -4842,7 +5832,7 @@ export async function updateStaffCorrespondence(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseReviewNote = "Sample, until verified reviews are published";
@@ -4851,7 +5841,7 @@ function usableReviewNote(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -4874,7 +5864,19 @@ export async function publicReviewNote() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "reviewnote" },
   });
-  return { line: readReviewNote(setting?.value) };
+  const raw = setting?.value;
+  const line = readReviewNote(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffReviewNote(req: Request, res: Response) {
@@ -4885,6 +5887,8 @@ export async function staffReviewNote(req: Request, res: Response) {
 
 const reviewNoteSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffReviewNote(req: Request, res: Response) {
@@ -4894,11 +5898,18 @@ export async function updateStaffReviewNote(req: Request, res: Response) {
   if (!usableReviewNote(input.line))
     throw new HttpError(400, "Write the sample review note.");
   const current = await publicReviewNote();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "reviewnote" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "reviewnote" },
-    update: { value: { line: input.line } },
-    create: { key: "reviewnote", value: { line: input.line } },
+    update: { value },
+    create: { key: "reviewnote", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -4910,7 +5921,7 @@ export async function updateStaffReviewNote(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseBeginCta = "Begin a commission";
@@ -4919,7 +5930,7 @@ function usableBeginCta(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -4942,7 +5953,19 @@ export async function publicBeginCta() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "begincta" },
   });
-  return { line: readBeginCta(setting?.value) };
+  const raw = setting?.value;
+  const line = readBeginCta(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffBeginCta(req: Request, res: Response) {
@@ -4953,6 +5976,8 @@ export async function staffBeginCta(req: Request, res: Response) {
 
 const beginCtaSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffBeginCta(req: Request, res: Response) {
@@ -4962,11 +5987,18 @@ export async function updateStaffBeginCta(req: Request, res: Response) {
   if (!usableBeginCta(input.line))
     throw new HttpError(400, "Write the Begin a commission link text.");
   const current = await publicBeginCta();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "begincta" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "begincta" },
-    update: { value: { line: input.line } },
-    create: { key: "begincta", value: { line: input.line } },
+    update: { value },
+    create: { key: "begincta", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -4978,7 +6010,7 @@ export async function updateStaffBeginCta(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseViewEdit = "View the edit";
@@ -4987,7 +6019,7 @@ function usableViewEdit(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -5010,7 +6042,19 @@ export async function publicViewEdit() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "viewedit" },
   });
-  return { line: readViewEdit(setting?.value) };
+  const raw = setting?.value;
+  const line = readViewEdit(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffViewEdit(req: Request, res: Response) {
@@ -5021,6 +6065,8 @@ export async function staffViewEdit(req: Request, res: Response) {
 
 const viewEditSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffViewEdit(req: Request, res: Response) {
@@ -5030,11 +6076,18 @@ export async function updateStaffViewEdit(req: Request, res: Response) {
   if (!usableViewEdit(input.line))
     throw new HttpError(400, "Write the View the edit link text.");
   const current = await publicViewEdit();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "viewedit" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "viewedit" },
-    update: { value: { line: input.line } },
-    create: { key: "viewedit", value: { line: input.line } },
+    update: { value },
+    create: { key: "viewedit", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -5046,7 +6099,7 @@ export async function updateStaffViewEdit(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseViewPiece = "View the piece";
@@ -5055,7 +6108,7 @@ function usableViewPiece(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -5078,7 +6131,19 @@ export async function publicViewPiece() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "viewpiece" },
   });
-  return { line: readViewPiece(setting?.value) };
+  const raw = setting?.value;
+  const line = readViewPiece(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffViewPiece(req: Request, res: Response) {
@@ -5089,6 +6154,8 @@ export async function staffViewPiece(req: Request, res: Response) {
 
 const viewPieceSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffViewPiece(req: Request, res: Response) {
@@ -5098,11 +6165,18 @@ export async function updateStaffViewPiece(req: Request, res: Response) {
   if (!usableViewPiece(input.line))
     throw new HttpError(400, "Write the View the piece link text.");
   const current = await publicViewPiece();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "viewpiece" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "viewpiece" },
-    update: { value: { line: input.line } },
-    create: { key: "viewpiece", value: { line: input.line } },
+    update: { value },
+    create: { key: "viewpiece", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -5114,7 +6188,7 @@ export async function updateStaffViewPiece(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseReadStory = "Read the story";
@@ -5123,7 +6197,7 @@ function usableReadStory(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -5146,7 +6220,19 @@ export async function publicReadStory() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "readstory" },
   });
-  return { line: readReadStory(setting?.value) };
+  const raw = setting?.value;
+  const line = readReadStory(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffReadStory(req: Request, res: Response) {
@@ -5157,6 +6243,8 @@ export async function staffReadStory(req: Request, res: Response) {
 
 const readStorySchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffReadStory(req: Request, res: Response) {
@@ -5166,11 +6254,18 @@ export async function updateStaffReadStory(req: Request, res: Response) {
   if (!usableReadStory(input.line))
     throw new HttpError(400, "Write the Read the story link text.");
   const current = await publicReadStory();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "readstory" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "readstory" },
-    update: { value: { line: input.line } },
-    create: { key: "readstory", value: { line: input.line } },
+    update: { value },
+    create: { key: "readstory", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -5182,7 +6277,7 @@ export async function updateStaffReadStory(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseEmailLabel = "Email address";
@@ -5191,7 +6286,7 @@ function usableEmailLabel(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -5214,7 +6309,19 @@ export async function publicEmailLabel() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "emaillabel" },
   });
-  return { line: readEmailLabel(setting?.value) };
+  const raw = setting?.value;
+  const line = readEmailLabel(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffEmailLabel(req: Request, res: Response) {
@@ -5225,6 +6332,8 @@ export async function staffEmailLabel(req: Request, res: Response) {
 
 const emailLabelSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffEmailLabel(req: Request, res: Response) {
@@ -5234,11 +6343,18 @@ export async function updateStaffEmailLabel(req: Request, res: Response) {
   if (!usableEmailLabel(input.line))
     throw new HttpError(400, "Write the Newsletter email label.");
   const current = await publicEmailLabel();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "emaillabel" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "emaillabel" },
-    update: { value: { line: input.line } },
-    create: { key: "emaillabel", value: { line: input.line } },
+    update: { value },
+    create: { key: "emaillabel", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -5250,7 +6366,7 @@ export async function updateStaffEmailLabel(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseSubscribeButton = "Subscribe";
@@ -5259,7 +6375,7 @@ function usableSubscribeButton(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -5282,7 +6398,19 @@ export async function publicSubscribeButton() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "subscribebtn" },
   });
-  return { line: readSubscribeButton(setting?.value) };
+  const raw = setting?.value;
+  const line = readSubscribeButton(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffSubscribeButton(req: Request, res: Response) {
@@ -5293,6 +6421,8 @@ export async function staffSubscribeButton(req: Request, res: Response) {
 
 const subscribeButtonSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffSubscribeButton(req: Request, res: Response) {
@@ -5302,11 +6432,18 @@ export async function updateStaffSubscribeButton(req: Request, res: Response) {
   if (!usableSubscribeButton(input.line))
     throw new HttpError(400, "Write the Newsletter subscribe button.");
   const current = await publicSubscribeButton();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "subscribebtn" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "subscribebtn" },
-    update: { value: { line: input.line } },
-    create: { key: "subscribebtn", value: { line: input.line } },
+    update: { value },
+    create: { key: "subscribebtn", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -5318,7 +6455,7 @@ export async function updateStaffSubscribeButton(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseListMessage = "You are on the list. Email delivery is not connected.";
@@ -5327,7 +6464,7 @@ function usableListMessage(line: string) {
   return (
     line.length >= 20 &&
     line.length <= 120 &&
-    /^[A-Za-z]/.test(line) &&
+    /^\S/.test(line) &&
     /[.!?]$/.test(line) &&
     !/[\r\n]/.test(line)
   );
@@ -5351,7 +6488,19 @@ export async function publicListMessage() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "listmsg" },
   });
-  return { line: readListMessage(setting?.value) };
+  const raw = setting?.value;
+  const line = readListMessage(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffListMessage(req: Request, res: Response) {
@@ -5362,6 +6511,8 @@ export async function staffListMessage(req: Request, res: Response) {
 
 const listMessageSchema = z.object({
   line: z.string().trim().min(20).max(120),
+  lineAr: z.string().trim().max(120).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(120).optional().or(z.literal("")),
 });
 
 export async function updateStaffListMessage(req: Request, res: Response) {
@@ -5371,11 +6522,18 @@ export async function updateStaffListMessage(req: Request, res: Response) {
   if (!usableListMessage(input.line))
     throw new HttpError(400, "Write the Newsletter list message.");
   const current = await publicListMessage();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "listmsg" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "listmsg" },
-    update: { value: { line: input.line } },
-    create: { key: "listmsg", value: { line: input.line } },
+    update: { value },
+    create: { key: "listmsg", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -5387,7 +6545,7 @@ export async function updateStaffListMessage(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseEmailError = "Enter a valid email address.";
@@ -5396,7 +6554,7 @@ function usableEmailError(line: string) {
   return (
     line.length >= 20 &&
     line.length <= 120 &&
-    /^[A-Za-z]/.test(line) &&
+    /^\S/.test(line) &&
     /[.!?]$/.test(line) &&
     !/[\r\n]/.test(line)
   );
@@ -5420,7 +6578,19 @@ export async function publicEmailError() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "emailerr" },
   });
-  return { line: readEmailError(setting?.value) };
+  const raw = setting?.value;
+  const line = readEmailError(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffEmailError(req: Request, res: Response) {
@@ -5431,6 +6601,8 @@ export async function staffEmailError(req: Request, res: Response) {
 
 const emailErrorSchema = z.object({
   line: z.string().trim().min(20).max(120),
+  lineAr: z.string().trim().max(120).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(120).optional().or(z.literal("")),
 });
 
 export async function updateStaffEmailError(req: Request, res: Response) {
@@ -5440,11 +6612,18 @@ export async function updateStaffEmailError(req: Request, res: Response) {
   if (!usableEmailError(input.line))
     throw new HttpError(400, "Write the Newsletter email error.");
   const current = await publicEmailError();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "emailerr" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "emailerr" },
-    update: { value: { line: input.line } },
-    create: { key: "emailerr", value: { line: input.line } },
+    update: { value },
+    create: { key: "emailerr", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -5456,7 +6635,7 @@ export async function updateStaffEmailError(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseNewsHeading = "Newsletter";
@@ -5465,7 +6644,7 @@ function usableNewsHeading(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -5488,7 +6667,19 @@ export async function publicNewsHeading() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "footnews" },
   });
-  return { line: readNewsHeading(setting?.value) };
+  const raw = setting?.value;
+  const line = readNewsHeading(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffNewsHeading(req: Request, res: Response) {
@@ -5499,6 +6690,8 @@ export async function staffNewsHeading(req: Request, res: Response) {
 
 const newsHeadingSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffNewsHeading(req: Request, res: Response) {
@@ -5508,11 +6701,18 @@ export async function updateStaffNewsHeading(req: Request, res: Response) {
   if (!usableNewsHeading(input.line))
     throw new HttpError(400, "Write the Footer newsletter heading.");
   const current = await publicNewsHeading();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "footnews" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "footnews" },
-    update: { value: { line: input.line } },
-    create: { key: "footnews", value: { line: input.line } },
+    update: { value },
+    create: { key: "footnews", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -5524,7 +6724,7 @@ export async function updateStaffNewsHeading(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseFootEmail = "Email address";
@@ -5533,7 +6733,7 @@ function usableFootEmail(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -5556,7 +6756,19 @@ export async function publicFootEmail() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "footemail" },
   });
-  return { line: readFootEmail(setting?.value) };
+  const raw = setting?.value;
+  const line = readFootEmail(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffFootEmail(req: Request, res: Response) {
@@ -5567,6 +6779,8 @@ export async function staffFootEmail(req: Request, res: Response) {
 
 const footEmailSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffFootEmail(req: Request, res: Response) {
@@ -5576,11 +6790,18 @@ export async function updateStaffFootEmail(req: Request, res: Response) {
   if (!usableFootEmail(input.line))
     throw new HttpError(400, "Write the Footer email placeholder.");
   const current = await publicFootEmail();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "footemail" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "footemail" },
-    update: { value: { line: input.line } },
-    create: { key: "footemail", value: { line: input.line } },
+    update: { value },
+    create: { key: "footemail", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -5592,7 +6813,7 @@ export async function updateStaffFootEmail(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseFootSub = "Subscribe";
@@ -5601,7 +6822,7 @@ function usableFootSub(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -5624,7 +6845,19 @@ export async function publicFootSub() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "footsub" },
   });
-  return { line: readFootSub(setting?.value) };
+  const raw = setting?.value;
+  const line = readFootSub(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffFootSub(req: Request, res: Response) {
@@ -5635,6 +6868,8 @@ export async function staffFootSub(req: Request, res: Response) {
 
 const footSubSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffFootSub(req: Request, res: Response) {
@@ -5644,11 +6879,18 @@ export async function updateStaffFootSub(req: Request, res: Response) {
   if (!usableFootSub(input.line))
     throw new HttpError(400, "Write the Footer subscribe button.");
   const current = await publicFootSub();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "footsub" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "footsub" },
-    update: { value: { line: input.line } },
-    create: { key: "footsub", value: { line: input.line } },
+    update: { value },
+    create: { key: "footsub", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -5660,7 +6902,7 @@ export async function updateStaffFootSub(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseFootList = "You are on the list. Email delivery is not connected.";
@@ -5669,7 +6911,7 @@ function usableFootList(line: string) {
   return (
     line.length >= 20 &&
     line.length <= 120 &&
-    /^[A-Za-z]/.test(line) &&
+    /^\S/.test(line) &&
     /[.!?]$/.test(line) &&
     !/[\r\n]/.test(line)
   );
@@ -5693,7 +6935,19 @@ export async function publicFootList() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "footlist" },
   });
-  return { line: readFootList(setting?.value) };
+  const raw = setting?.value;
+  const line = readFootList(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffFootList(req: Request, res: Response) {
@@ -5704,6 +6958,8 @@ export async function staffFootList(req: Request, res: Response) {
 
 const footListSchema = z.object({
   line: z.string().trim().min(20).max(120),
+  lineAr: z.string().trim().max(120).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(120).optional().or(z.literal("")),
 });
 
 export async function updateStaffFootList(req: Request, res: Response) {
@@ -5713,11 +6969,18 @@ export async function updateStaffFootList(req: Request, res: Response) {
   if (!usableFootList(input.line))
     throw new HttpError(400, "Write the Footer list message.");
   const current = await publicFootList();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "footlist" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "footlist" },
-    update: { value: { line: input.line } },
-    create: { key: "footlist", value: { line: input.line } },
+    update: { value },
+    create: { key: "footlist", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -5729,7 +6992,7 @@ export async function updateStaffFootList(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseFootError = "Enter a valid email address.";
@@ -5738,7 +7001,7 @@ function usableFootError(line: string) {
   return (
     line.length >= 20 &&
     line.length <= 120 &&
-    /^[A-Za-z]/.test(line) &&
+    /^\S/.test(line) &&
     /[.!?]$/.test(line) &&
     !/[\r\n]/.test(line)
   );
@@ -5762,7 +7025,19 @@ export async function publicFootError() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "footerr" },
   });
-  return { line: readFootError(setting?.value) };
+  const raw = setting?.value;
+  const line = readFootError(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffFootError(req: Request, res: Response) {
@@ -5773,6 +7048,8 @@ export async function staffFootError(req: Request, res: Response) {
 
 const footErrorSchema = z.object({
   line: z.string().trim().min(20).max(120),
+  lineAr: z.string().trim().max(120).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(120).optional().or(z.literal("")),
 });
 
 export async function updateStaffFootError(req: Request, res: Response) {
@@ -5782,11 +7059,18 @@ export async function updateStaffFootError(req: Request, res: Response) {
   if (!usableFootError(input.line))
     throw new HttpError(400, "Write the Footer email error.");
   const current = await publicFootError();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "footerr" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "footerr" },
-    update: { value: { line: input.line } },
-    create: { key: "footerr", value: { line: input.line } },
+    update: { value },
+    create: { key: "footerr", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -5798,7 +7082,7 @@ export async function updateStaffFootError(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseFootQuick = "Quick links";
@@ -5807,7 +7091,7 @@ function usableFootQuick(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -5830,7 +7114,19 @@ export async function publicFootQuick() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "footquick" },
   });
-  return { line: readFootQuick(setting?.value) };
+  const raw = setting?.value;
+  const line = readFootQuick(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffFootQuick(req: Request, res: Response) {
@@ -5841,6 +7137,8 @@ export async function staffFootQuick(req: Request, res: Response) {
 
 const footQuickSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffFootQuick(req: Request, res: Response) {
@@ -5850,11 +7148,18 @@ export async function updateStaffFootQuick(req: Request, res: Response) {
   if (!usableFootQuick(input.line))
     throw new HttpError(400, "Write the Footer quick links heading.");
   const current = await publicFootQuick();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "footquick" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "footquick" },
-    update: { value: { line: input.line } },
-    create: { key: "footquick", value: { line: input.line } },
+    update: { value },
+    create: { key: "footquick", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -5866,7 +7171,7 @@ export async function updateStaffFootQuick(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseFootSupport = "Customer support";
@@ -5875,7 +7180,7 @@ function usableFootSupport(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -5898,7 +7203,19 @@ export async function publicFootSupport() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "footsupport" },
   });
-  return { line: readFootSupport(setting?.value) };
+  const raw = setting?.value;
+  const line = readFootSupport(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffFootSupport(req: Request, res: Response) {
@@ -5909,6 +7226,8 @@ export async function staffFootSupport(req: Request, res: Response) {
 
 const footSupportSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffFootSupport(req: Request, res: Response) {
@@ -5918,11 +7237,18 @@ export async function updateStaffFootSupport(req: Request, res: Response) {
   if (!usableFootSupport(input.line))
     throw new HttpError(400, "Write the Footer customer support heading.");
   const current = await publicFootSupport();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "footsupport" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "footsupport" },
-    update: { value: { line: input.line } },
-    create: { key: "footsupport", value: { line: input.line } },
+    update: { value },
+    create: { key: "footsupport", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -5934,7 +7260,7 @@ export async function updateStaffFootSupport(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseFootBoutique = "The boutique";
@@ -5943,7 +7269,7 @@ function usableFootBoutique(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -5966,7 +7292,19 @@ export async function publicFootBoutique() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "footboutique" },
   });
-  return { line: readFootBoutique(setting?.value) };
+  const raw = setting?.value;
+  const line = readFootBoutique(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffFootBoutique(req: Request, res: Response) {
@@ -5977,6 +7315,8 @@ export async function staffFootBoutique(req: Request, res: Response) {
 
 const footBoutiqueSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffFootBoutique(req: Request, res: Response) {
@@ -5986,11 +7326,18 @@ export async function updateStaffFootBoutique(req: Request, res: Response) {
   if (!usableFootBoutique(input.line))
     throw new HttpError(400, "Write the Footer boutique heading.");
   const current = await publicFootBoutique();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "footboutique" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "footboutique" },
-    update: { value: { line: input.line } },
-    create: { key: "footboutique", value: { line: input.line } },
+    update: { value },
+    create: { key: "footboutique", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -6002,7 +7349,7 @@ export async function updateStaffFootBoutique(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const reasonIndexHouse = {
@@ -6056,6 +7403,8 @@ export async function staffReasonIndex(
 
 const reasonIndexSchema = z.object({
   line: z.string().trim().min(1).max(6),
+  lineAr: z.string().trim().max(6).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(6).optional().or(z.literal("")),
 });
 
 export async function updateStaffReasonIndex(
@@ -6072,7 +7421,12 @@ export async function updateStaffReasonIndex(
       `Write the Why reason ${reasonIndexHouse[key]} number.`,
     );
   const current = await publicReasonIndex(key);
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
   await prisma.storeSetting.upsert({
     where: { key },
     update: { value: { line: input.line } },
@@ -6088,6 +7442,7 @@ export async function updateStaffReasonIndex(
       ip: req.ip,
     },
   });
+  return presentLocalizedLine(value, input.line, () => true);
   return { line: input.line };
 }
 
@@ -6097,7 +7452,7 @@ function usableContactEyebrow(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -6120,7 +7475,19 @@ export async function publicContactEyebrow() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "contacteyebrow" },
   });
-  return { line: readContactEyebrow(setting?.value) };
+  const raw = setting?.value;
+  const line = readContactEyebrow(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffContactEyebrow(req: Request, res: Response) {
@@ -6131,6 +7498,8 @@ export async function staffContactEyebrow(req: Request, res: Response) {
 
 const contactEyebrowSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffContactEyebrow(req: Request, res: Response) {
@@ -6140,11 +7509,18 @@ export async function updateStaffContactEyebrow(req: Request, res: Response) {
   if (!usableContactEyebrow(input.line))
     throw new HttpError(400, "Write the Contact page eyebrow.");
   const current = await publicContactEyebrow();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "contacteyebrow" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "contacteyebrow" },
-    update: { value: { line: input.line } },
-    create: { key: "contacteyebrow", value: { line: input.line } },
+    update: { value },
+    create: { key: "contacteyebrow", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -6156,7 +7532,7 @@ export async function updateStaffContactEyebrow(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseShopEyebrow = "The edit";
@@ -6165,7 +7541,7 @@ function usableShopEyebrow(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -6188,7 +7564,19 @@ export async function publicShopEyebrow() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "shopeyebrow" },
   });
-  return { line: readShopEyebrow(setting?.value) };
+  const raw = setting?.value;
+  const line = readShopEyebrow(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffShopEyebrow(req: Request, res: Response) {
@@ -6199,6 +7587,8 @@ export async function staffShopEyebrow(req: Request, res: Response) {
 
 const shopEyebrowSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffShopEyebrow(req: Request, res: Response) {
@@ -6208,11 +7598,18 @@ export async function updateStaffShopEyebrow(req: Request, res: Response) {
   if (!usableShopEyebrow(input.line))
     throw new HttpError(400, "Write the shop page eyebrow.");
   const current = await publicShopEyebrow();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "shopeyebrow" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "shopeyebrow" },
-    update: { value: { line: input.line } },
-    create: { key: "shopeyebrow", value: { line: input.line } },
+    update: { value },
+    create: { key: "shopeyebrow", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -6224,7 +7621,7 @@ export async function updateStaffShopEyebrow(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseAppointmentEyebrow = "Appointment";
@@ -6233,7 +7630,7 @@ function usableAppointmentEyebrow(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -6256,7 +7653,19 @@ export async function publicAppointmentEyebrow() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "appointmenteyebrow" },
   });
-  return { line: readAppointmentEyebrow(setting?.value) };
+  const raw = setting?.value;
+  const line = readAppointmentEyebrow(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffAppointmentEyebrow(req: Request, res: Response) {
@@ -6267,6 +7676,8 @@ export async function staffAppointmentEyebrow(req: Request, res: Response) {
 
 const appointmentEyebrowSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffAppointmentEyebrow(
@@ -6279,11 +7690,18 @@ export async function updateStaffAppointmentEyebrow(
   if (!usableAppointmentEyebrow(input.line))
     throw new HttpError(400, "Write the Appointment eyebrow.");
   const current = await publicAppointmentEyebrow();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "appointmenteyebrow" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "appointmenteyebrow" },
-    update: { value: { line: input.line } },
-    create: { key: "appointmenteyebrow", value: { line: input.line } },
+    update: { value },
+    create: { key: "appointmenteyebrow", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -6295,7 +7713,7 @@ export async function updateStaffAppointmentEyebrow(
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseBespokeEyebrow = "Atelier";
@@ -6304,7 +7722,7 @@ function usableBespokeEyebrow(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -6327,7 +7745,19 @@ export async function publicBespokeEyebrow() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "bespokeeyebrow" },
   });
-  return { line: readBespokeEyebrow(setting?.value) };
+  const raw = setting?.value;
+  const line = readBespokeEyebrow(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffBespokeEyebrow(req: Request, res: Response) {
@@ -6338,6 +7768,8 @@ export async function staffBespokeEyebrow(req: Request, res: Response) {
 
 const bespokeEyebrowSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffBespokeEyebrow(req: Request, res: Response) {
@@ -6347,11 +7779,18 @@ export async function updateStaffBespokeEyebrow(req: Request, res: Response) {
   if (!usableBespokeEyebrow(input.line))
     throw new HttpError(400, "Write the Bespoke page eyebrow.");
   const current = await publicBespokeEyebrow();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "bespokeeyebrow" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "bespokeeyebrow" },
-    update: { value: { line: input.line } },
-    create: { key: "bespokeeyebrow", value: { line: input.line } },
+    update: { value },
+    create: { key: "bespokeeyebrow", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -6363,7 +7802,7 @@ export async function updateStaffBespokeEyebrow(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const housePolicyEyebrow = "The house";
@@ -6372,7 +7811,7 @@ function usablePolicyEyebrow(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -6395,7 +7834,19 @@ export async function publicPolicyEyebrow() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "policyeyebrow" },
   });
-  return { line: readPolicyEyebrow(setting?.value) };
+  const raw = setting?.value;
+  const line = readPolicyEyebrow(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffPolicyEyebrow(req: Request, res: Response) {
@@ -6406,6 +7857,8 @@ export async function staffPolicyEyebrow(req: Request, res: Response) {
 
 const policyEyebrowSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffPolicyEyebrow(req: Request, res: Response) {
@@ -6415,11 +7868,18 @@ export async function updateStaffPolicyEyebrow(req: Request, res: Response) {
   if (!usablePolicyEyebrow(input.line))
     throw new HttpError(400, "Write the policy page eyebrow.");
   const current = await publicPolicyEyebrow();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "policyeyebrow" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "policyeyebrow" },
-    update: { value: { line: input.line } },
-    create: { key: "policyeyebrow", value: { line: input.line } },
+    update: { value },
+    create: { key: "policyeyebrow", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -6431,7 +7891,7 @@ export async function updateStaffPolicyEyebrow(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseFaqEyebrow = "Questions";
@@ -6440,7 +7900,7 @@ function usableFaqEyebrow(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -6463,7 +7923,19 @@ export async function publicFaqEyebrow() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "faqeyebrow" },
   });
-  return { line: readFaqEyebrow(setting?.value) };
+  const raw = setting?.value;
+  const line = readFaqEyebrow(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffFaqEyebrow(req: Request, res: Response) {
@@ -6474,6 +7946,8 @@ export async function staffFaqEyebrow(req: Request, res: Response) {
 
 const faqEyebrowSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffFaqEyebrow(req: Request, res: Response) {
@@ -6483,11 +7957,18 @@ export async function updateStaffFaqEyebrow(req: Request, res: Response) {
   if (!usableFaqEyebrow(input.line))
     throw new HttpError(400, "Write the FAQ eyebrow.");
   const current = await publicFaqEyebrow();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "faqeyebrow" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "faqeyebrow" },
-    update: { value: { line: input.line } },
-    create: { key: "faqeyebrow", value: { line: input.line } },
+    update: { value },
+    create: { key: "faqeyebrow", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -6499,7 +7980,7 @@ export async function updateStaffFaqEyebrow(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseSizeGuideEyebrow = "Fit";
@@ -6508,7 +7989,7 @@ function usableSizeGuideEyebrow(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -6531,7 +8012,19 @@ export async function publicSizeGuideEyebrow() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "sizeguideeyebrow" },
   });
-  return { line: readSizeGuideEyebrow(setting?.value) };
+  const raw = setting?.value;
+  const line = readSizeGuideEyebrow(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffSizeGuideEyebrow(req: Request, res: Response) {
@@ -6542,6 +8035,8 @@ export async function staffSizeGuideEyebrow(req: Request, res: Response) {
 
 const sizeGuideEyebrowSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffSizeGuideEyebrow(req: Request, res: Response) {
@@ -6551,11 +8046,18 @@ export async function updateStaffSizeGuideEyebrow(req: Request, res: Response) {
   if (!usableSizeGuideEyebrow(input.line))
     throw new HttpError(400, "Write the size guide eyebrow.");
   const current = await publicSizeGuideEyebrow();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "sizeguideeyebrow" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "sizeguideeyebrow" },
-    update: { value: { line: input.line } },
-    create: { key: "sizeguideeyebrow", value: { line: input.line } },
+    update: { value },
+    create: { key: "sizeguideeyebrow", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -6567,7 +8069,7 @@ export async function updateStaffSizeGuideEyebrow(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseTrackEyebrow = "Orders";
@@ -6576,7 +8078,7 @@ function usableTrackEyebrow(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -6599,7 +8101,19 @@ export async function publicTrackEyebrow() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "trackeyebrow" },
   });
-  return { line: readTrackEyebrow(setting?.value) };
+  const raw = setting?.value;
+  const line = readTrackEyebrow(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffTrackEyebrow(req: Request, res: Response) {
@@ -6610,6 +8124,8 @@ export async function staffTrackEyebrow(req: Request, res: Response) {
 
 const trackEyebrowSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffTrackEyebrow(req: Request, res: Response) {
@@ -6619,11 +8135,18 @@ export async function updateStaffTrackEyebrow(req: Request, res: Response) {
   if (!usableTrackEyebrow(input.line))
     throw new HttpError(400, "Write the track page eyebrow.");
   const current = await publicTrackEyebrow();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "trackeyebrow" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "trackeyebrow" },
-    update: { value: { line: input.line } },
-    create: { key: "trackeyebrow", value: { line: input.line } },
+    update: { value },
+    create: { key: "trackeyebrow", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -6635,7 +8158,7 @@ export async function updateStaffTrackEyebrow(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseNotFoundEyebrow = "404";
@@ -6667,7 +8190,19 @@ export async function publicNotFoundEyebrow() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "notfoundeyebrow" },
   });
-  return { line: readNotFoundEyebrow(setting?.value) };
+  const raw = setting?.value;
+  const line = readNotFoundEyebrow(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffNotFoundEyebrow(req: Request, res: Response) {
@@ -6678,6 +8213,8 @@ export async function staffNotFoundEyebrow(req: Request, res: Response) {
 
 const notFoundEyebrowSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffNotFoundEyebrow(req: Request, res: Response) {
@@ -6687,11 +8224,18 @@ export async function updateStaffNotFoundEyebrow(req: Request, res: Response) {
   if (!usableNotFoundEyebrow(input.line))
     throw new HttpError(400, "Write the 404 page eyebrow.");
   const current = await publicNotFoundEyebrow();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "notfoundeyebrow" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "notfoundeyebrow" },
-    update: { value: { line: input.line } },
-    create: { key: "notfoundeyebrow", value: { line: input.line } },
+    update: { value },
+    create: { key: "notfoundeyebrow", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -6703,7 +8247,7 @@ export async function updateStaffNotFoundEyebrow(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseMaintenanceEyebrow = "PERIS";
@@ -6712,7 +8256,7 @@ function usableMaintenanceEyebrow(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -6735,7 +8279,19 @@ export async function publicMaintenanceEyebrow() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "maintenanceeyebrow" },
   });
-  return { line: readMaintenanceEyebrow(setting?.value) };
+  const raw = setting?.value;
+  const line = readMaintenanceEyebrow(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffMaintenanceEyebrow(req: Request, res: Response) {
@@ -6746,6 +8302,8 @@ export async function staffMaintenanceEyebrow(req: Request, res: Response) {
 
 const maintenanceEyebrowSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffMaintenanceEyebrow(req: Request, res: Response) {
@@ -6755,11 +8313,18 @@ export async function updateStaffMaintenanceEyebrow(req: Request, res: Response)
   if (!usableMaintenanceEyebrow(input.line))
     throw new HttpError(400, "Write the maintenance page eyebrow.");
   const current = await publicMaintenanceEyebrow();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "maintenanceeyebrow" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "maintenanceeyebrow" },
-    update: { value: { line: input.line } },
-    create: { key: "maintenanceeyebrow", value: { line: input.line } },
+    update: { value },
+    create: { key: "maintenanceeyebrow", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -6771,7 +8336,7 @@ export async function updateStaffMaintenanceEyebrow(req: Request, res: Response)
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseSkuLabel = "SKU";
@@ -6780,7 +8345,7 @@ function usableSkuLabel(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -6803,7 +8368,19 @@ export async function publicSkuLabel() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "skulabel" },
   });
-  return { line: readSkuLabel(setting?.value) };
+  const raw = setting?.value;
+  const line = readSkuLabel(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffSkuLabel(req: Request, res: Response) {
@@ -6814,6 +8391,8 @@ export async function staffSkuLabel(req: Request, res: Response) {
 
 const skuLabelSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffSkuLabel(req: Request, res: Response) {
@@ -6823,11 +8402,18 @@ export async function updateStaffSkuLabel(req: Request, res: Response) {
   if (!usableSkuLabel(input.line))
     throw new HttpError(400, "Write the SKU label.");
   const current = await publicSkuLabel();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "skulabel" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "skulabel" },
-    update: { value: { line: input.line } },
-    create: { key: "skulabel", value: { line: input.line } },
+    update: { value },
+    create: { key: "skulabel", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -6839,7 +8425,7 @@ export async function updateStaffSkuLabel(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseCheckoutEyebrow = "Checkout";
@@ -6848,7 +8434,7 @@ function usableCheckoutEyebrow(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -6871,7 +8457,19 @@ export async function publicCheckoutEyebrow() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "checkouteyebrow" },
   });
-  return { line: readCheckoutEyebrow(setting?.value) };
+  const raw = setting?.value;
+  const line = readCheckoutEyebrow(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffCheckoutEyebrow(req: Request, res: Response) {
@@ -6882,6 +8480,8 @@ export async function staffCheckoutEyebrow(req: Request, res: Response) {
 
 const checkoutEyebrowSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffCheckoutEyebrow(req: Request, res: Response) {
@@ -6891,11 +8491,18 @@ export async function updateStaffCheckoutEyebrow(req: Request, res: Response) {
   if (!usableCheckoutEyebrow(input.line))
     throw new HttpError(400, "Write the checkout eyebrow.");
   const current = await publicCheckoutEyebrow();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "checkouteyebrow" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "checkouteyebrow" },
-    update: { value: { line: input.line } },
-    create: { key: "checkouteyebrow", value: { line: input.line } },
+    update: { value },
+    create: { key: "checkouteyebrow", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -6907,7 +8514,7 @@ export async function updateStaffCheckoutEyebrow(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseConfirmationEyebrow = "Order";
@@ -6916,7 +8523,7 @@ function usableConfirmationEyebrow(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -6941,7 +8548,19 @@ export async function publicConfirmationEyebrow() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "confirmationeyebrow" },
   });
-  return { line: readConfirmationEyebrow(setting?.value) };
+  const raw = setting?.value;
+  const line = readConfirmationEyebrow(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffConfirmationEyebrow(req: Request, res: Response) {
@@ -6952,6 +8571,8 @@ export async function staffConfirmationEyebrow(req: Request, res: Response) {
 
 const confirmationEyebrowSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffConfirmationEyebrow(
@@ -6964,11 +8585,18 @@ export async function updateStaffConfirmationEyebrow(
   if (!usableConfirmationEyebrow(input.line))
     throw new HttpError(400, "Write the confirmation eyebrow.");
   const current = await publicConfirmationEyebrow();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "confirmationeyebrow" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "confirmationeyebrow" },
-    update: { value: { line: input.line } },
-    create: { key: "confirmationeyebrow", value: { line: input.line } },
+    update: { value },
+    create: { key: "confirmationeyebrow", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -6980,7 +8608,7 @@ export async function updateStaffConfirmationEyebrow(
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseBagEyebrow = "Bag";
@@ -6989,7 +8617,7 @@ function usableBagEyebrow(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -7012,7 +8640,19 @@ export async function publicBagEyebrow() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "bageyebrow" },
   });
-  return { line: readBagEyebrow(setting?.value) };
+  const raw = setting?.value;
+  const line = readBagEyebrow(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffBagEyebrow(req: Request, res: Response) {
@@ -7023,6 +8663,8 @@ export async function staffBagEyebrow(req: Request, res: Response) {
 
 const bagEyebrowSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffBagEyebrow(req: Request, res: Response) {
@@ -7032,11 +8674,18 @@ export async function updateStaffBagEyebrow(req: Request, res: Response) {
   if (!usableBagEyebrow(input.line))
     throw new HttpError(400, "Write the bag eyebrow.");
   const current = await publicBagEyebrow();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "bageyebrow" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "bageyebrow" },
-    update: { value: { line: input.line } },
-    create: { key: "bageyebrow", value: { line: input.line } },
+    update: { value },
+    create: { key: "bageyebrow", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -7048,7 +8697,7 @@ export async function updateStaffBagEyebrow(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseSummaryEyebrow = "Summary";
@@ -7057,7 +8706,7 @@ function usableSummaryEyebrow(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -7080,7 +8729,19 @@ export async function publicSummaryEyebrow() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "summaryeyebrow" },
   });
-  return { line: readSummaryEyebrow(setting?.value) };
+  const raw = setting?.value;
+  const line = readSummaryEyebrow(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffSummaryEyebrow(req: Request, res: Response) {
@@ -7091,6 +8752,8 @@ export async function staffSummaryEyebrow(req: Request, res: Response) {
 
 const summaryEyebrowSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffSummaryEyebrow(
@@ -7103,11 +8766,18 @@ export async function updateStaffSummaryEyebrow(
   if (!usableSummaryEyebrow(input.line))
     throw new HttpError(400, "Write the summary eyebrow.");
   const current = await publicSummaryEyebrow();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "summaryeyebrow" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "summaryeyebrow" },
-    update: { value: { line: input.line } },
-    create: { key: "summaryeyebrow", value: { line: input.line } },
+    update: { value },
+    create: { key: "summaryeyebrow", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -7119,7 +8789,7 @@ export async function updateStaffSummaryEyebrow(
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const housePolicyBanner =
@@ -7129,7 +8799,7 @@ function usablePolicyBanner(line: string) {
   return (
     line.length >= 10 &&
     line.length <= 200 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z.]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -7152,7 +8822,19 @@ export async function publicPolicyBanner() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "policybanner" },
   });
-  return { line: readPolicyBanner(setting?.value) };
+  const raw = setting?.value;
+  const line = readPolicyBanner(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffPolicyBanner(req: Request, res: Response) {
@@ -7163,6 +8845,8 @@ export async function staffPolicyBanner(req: Request, res: Response) {
 
 const policyBannerSchema = z.object({
   line: z.string().trim().min(10).max(200),
+  lineAr: z.string().trim().max(200).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(200).optional().or(z.literal("")),
 });
 
 export async function updateStaffPolicyBanner(req: Request, res: Response) {
@@ -7172,11 +8856,18 @@ export async function updateStaffPolicyBanner(req: Request, res: Response) {
   if (!usablePolicyBanner(input.line))
     throw new HttpError(400, "Write the policy draft banner.");
   const current = await publicPolicyBanner();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "policybanner" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "policybanner" },
-    update: { value: { line: input.line } },
-    create: { key: "policybanner", value: { line: input.line } },
+    update: { value },
+    create: { key: "policybanner", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -7188,7 +8879,7 @@ export async function updateStaffPolicyBanner(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseAccountEyebrow = "Account";
@@ -7197,7 +8888,7 @@ function usableAccountEyebrow(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -7220,7 +8911,19 @@ export async function publicAccountEyebrow() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "accounteyebrow" },
   });
-  return { line: readAccountEyebrow(setting?.value) };
+  const raw = setting?.value;
+  const line = readAccountEyebrow(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffAccountEyebrow(req: Request, res: Response) {
@@ -7231,6 +8934,8 @@ export async function staffAccountEyebrow(req: Request, res: Response) {
 
 const accountEyebrowSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffAccountEyebrow(req: Request, res: Response) {
@@ -7240,11 +8945,18 @@ export async function updateStaffAccountEyebrow(req: Request, res: Response) {
   if (!usableAccountEyebrow(input.line))
     throw new HttpError(400, "Write the account eyebrow.");
   const current = await publicAccountEyebrow();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "accounteyebrow" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "accounteyebrow" },
-    update: { value: { line: input.line } },
-    create: { key: "accounteyebrow", value: { line: input.line } },
+    update: { value },
+    create: { key: "accounteyebrow", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -7256,7 +8968,7 @@ export async function updateStaffAccountEyebrow(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseWishlistEyebrow = "Wishlist";
@@ -7265,7 +8977,7 @@ function usableWishlistEyebrow(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -7288,7 +9000,19 @@ export async function publicWishlistEyebrow() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "wishlisteyebrow" },
   });
-  return { line: readWishlistEyebrow(setting?.value) };
+  const raw = setting?.value;
+  const line = readWishlistEyebrow(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffWishlistEyebrow(req: Request, res: Response) {
@@ -7299,6 +9023,8 @@ export async function staffWishlistEyebrow(req: Request, res: Response) {
 
 const wishlistEyebrowSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffWishlistEyebrow(req: Request, res: Response) {
@@ -7308,11 +9034,18 @@ export async function updateStaffWishlistEyebrow(req: Request, res: Response) {
   if (!usableWishlistEyebrow(input.line))
     throw new HttpError(400, "Write the wishlist eyebrow.");
   const current = await publicWishlistEyebrow();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "wishlisteyebrow" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "wishlisteyebrow" },
-    update: { value: { line: input.line } },
-    create: { key: "wishlisteyebrow", value: { line: input.line } },
+    update: { value },
+    create: { key: "wishlisteyebrow", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -7324,7 +9057,7 @@ export async function updateStaffWishlistEyebrow(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseSearchEyebrow = "Search";
@@ -7333,7 +9066,7 @@ function usableSearchEyebrow(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -7356,7 +9089,19 @@ export async function publicSearchEyebrow() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "searcheyebrow" },
   });
-  return { line: readSearchEyebrow(setting?.value) };
+  const raw = setting?.value;
+  const line = readSearchEyebrow(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffSearchEyebrow(req: Request, res: Response) {
@@ -7367,6 +9112,8 @@ export async function staffSearchEyebrow(req: Request, res: Response) {
 
 const searchEyebrowSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffSearchEyebrow(req: Request, res: Response) {
@@ -7376,11 +9123,18 @@ export async function updateStaffSearchEyebrow(req: Request, res: Response) {
   if (!usableSearchEyebrow(input.line))
     throw new HttpError(400, "Write the search eyebrow.");
   const current = await publicSearchEyebrow();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "searcheyebrow" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "searcheyebrow" },
-    update: { value: { line: input.line } },
-    create: { key: "searcheyebrow", value: { line: input.line } },
+    update: { value },
+    create: { key: "searcheyebrow", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -7392,7 +9146,7 @@ export async function updateStaffSearchEyebrow(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseWhatsAppPrefill =
@@ -7402,7 +9156,7 @@ function usableWhatsAppPrefill(line: string) {
   return (
     line.length >= 10 &&
     line.length <= 200 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z.]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -7425,7 +9179,19 @@ export async function publicWhatsAppPrefill() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "whatsappprefill" },
   });
-  return { line: readWhatsAppPrefill(setting?.value) };
+  const raw = setting?.value;
+  const line = readWhatsAppPrefill(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffWhatsAppPrefill(req: Request, res: Response) {
@@ -7436,6 +9202,8 @@ export async function staffWhatsAppPrefill(req: Request, res: Response) {
 
 const whatsAppPrefillSchema = z.object({
   line: z.string().trim().min(10).max(200),
+  lineAr: z.string().trim().max(200).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(200).optional().or(z.literal("")),
 });
 
 export async function updateStaffWhatsAppPrefill(
@@ -7448,11 +9216,18 @@ export async function updateStaffWhatsAppPrefill(
   if (!usableWhatsAppPrefill(input.line))
     throw new HttpError(400, "Write the WhatsApp prefill.");
   const current = await publicWhatsAppPrefill();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "whatsappprefill" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "whatsappprefill" },
-    update: { value: { line: input.line } },
-    create: { key: "whatsappprefill", value: { line: input.line } },
+    update: { value },
+    create: { key: "whatsappprefill", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -7464,7 +9239,7 @@ export async function updateStaffWhatsAppPrefill(
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseSizeGuideBanner =
@@ -7474,7 +9249,7 @@ function usableSizeGuideBanner(line: string) {
   return (
     line.length >= 10 &&
     line.length <= 200 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z.]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -7497,7 +9272,19 @@ export async function publicSizeGuideBanner() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "sizeguidebanner" },
   });
-  return { line: readSizeGuideBanner(setting?.value) };
+  const raw = setting?.value;
+  const line = readSizeGuideBanner(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffSizeGuideBanner(req: Request, res: Response) {
@@ -7508,6 +9295,8 @@ export async function staffSizeGuideBanner(req: Request, res: Response) {
 
 const sizeGuideBannerSchema = z.object({
   line: z.string().trim().min(10).max(200),
+  lineAr: z.string().trim().max(200).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(200).optional().or(z.literal("")),
 });
 
 export async function updateStaffSizeGuideBanner(
@@ -7520,11 +9309,18 @@ export async function updateStaffSizeGuideBanner(
   if (!usableSizeGuideBanner(input.line))
     throw new HttpError(400, "Write the size guide draft banner.");
   const current = await publicSizeGuideBanner();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "sizeguidebanner" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "sizeguidebanner" },
-    update: { value: { line: input.line } },
-    create: { key: "sizeguidebanner", value: { line: input.line } },
+    update: { value },
+    create: { key: "sizeguidebanner", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -7536,7 +9332,7 @@ export async function updateStaffSizeGuideBanner(
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseHeroAlt =
@@ -7546,7 +9342,7 @@ function usableHeroAlt(line: string) {
   return (
     line.length >= 10 &&
     line.length <= 200 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z.]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -7569,7 +9365,19 @@ export async function publicHeroAlt() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "heroalt" },
   });
-  return { line: readHeroAlt(setting?.value) };
+  const raw = setting?.value;
+  const line = readHeroAlt(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffHeroAlt(req: Request, res: Response) {
@@ -7580,6 +9388,8 @@ export async function staffHeroAlt(req: Request, res: Response) {
 
 const heroAltSchema = z.object({
   line: z.string().trim().min(10).max(200),
+  lineAr: z.string().trim().max(200).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(200).optional().or(z.literal("")),
 });
 
 export async function updateStaffHeroAlt(req: Request, res: Response) {
@@ -7589,11 +9399,18 @@ export async function updateStaffHeroAlt(req: Request, res: Response) {
   if (!usableHeroAlt(input.line))
     throw new HttpError(400, "Write the homepage hero alt text.");
   const current = await publicHeroAlt();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "heroalt" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "heroalt" },
-    update: { value: { line: input.line } },
-    create: { key: "heroalt", value: { line: input.line } },
+    update: { value },
+    create: { key: "heroalt", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -7605,7 +9422,7 @@ export async function updateStaffHeroAlt(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseStoryAlt =
@@ -7615,7 +9432,7 @@ function usableStoryAlt(line: string) {
   return (
     line.length >= 10 &&
     line.length <= 200 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z.]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -7638,7 +9455,19 @@ export async function publicStoryAlt() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "storyalt" },
   });
-  return { line: readStoryAlt(setting?.value) };
+  const raw = setting?.value;
+  const line = readStoryAlt(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffStoryAlt(req: Request, res: Response) {
@@ -7649,6 +9478,8 @@ export async function staffStoryAlt(req: Request, res: Response) {
 
 const storyAltSchema = z.object({
   line: z.string().trim().min(10).max(200),
+  lineAr: z.string().trim().max(200).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(200).optional().or(z.literal("")),
 });
 
 export async function updateStaffStoryAlt(req: Request, res: Response) {
@@ -7658,11 +9489,18 @@ export async function updateStaffStoryAlt(req: Request, res: Response) {
   if (!usableStoryAlt(input.line))
     throw new HttpError(400, "Write the homepage story alt text.");
   const current = await publicStoryAlt();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "storyalt" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "storyalt" },
-    update: { value: { line: input.line } },
-    create: { key: "storyalt", value: { line: input.line } },
+    update: { value },
+    create: { key: "storyalt", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -7674,7 +9512,7 @@ export async function updateStaffStoryAlt(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseAboutAlt = "Placeholder study of a black column abaya";
@@ -7683,7 +9521,7 @@ function usableAboutAlt(line: string) {
   return (
     line.length >= 10 &&
     line.length <= 200 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z.]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -7706,7 +9544,19 @@ export async function publicAboutAlt() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "aboutalt" },
   });
-  return { line: readAboutAlt(setting?.value) };
+  const raw = setting?.value;
+  const line = readAboutAlt(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffAboutAlt(req: Request, res: Response) {
@@ -7717,6 +9567,8 @@ export async function staffAboutAlt(req: Request, res: Response) {
 
 const aboutAltSchema = z.object({
   line: z.string().trim().min(10).max(200),
+  lineAr: z.string().trim().max(200).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(200).optional().or(z.literal("")),
 });
 
 export async function updateStaffAboutAlt(req: Request, res: Response) {
@@ -7726,11 +9578,18 @@ export async function updateStaffAboutAlt(req: Request, res: Response) {
   if (!usableAboutAlt(input.line))
     throw new HttpError(400, "Write the about page alt text.");
   const current = await publicAboutAlt();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "aboutalt" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "aboutalt" },
-    update: { value: { line: input.line } },
-    create: { key: "aboutalt", value: { line: input.line } },
+    update: { value },
+    create: { key: "aboutalt", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -7742,7 +9601,7 @@ export async function updateStaffAboutAlt(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseAppointmentPrefill =
@@ -7752,7 +9611,7 @@ function usableAppointmentPrefill(line: string) {
   return (
     line.length >= 10 &&
     line.length <= 200 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z.]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -7775,7 +9634,19 @@ export async function publicAppointmentPrefill() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "appointmentprefill" },
   });
-  return { line: readAppointmentPrefill(setting?.value) };
+  const raw = setting?.value;
+  const line = readAppointmentPrefill(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffAppointmentPrefill(req: Request, res: Response) {
@@ -7786,6 +9657,8 @@ export async function staffAppointmentPrefill(req: Request, res: Response) {
 
 const appointmentPrefillSchema = z.object({
   line: z.string().trim().min(10).max(200),
+  lineAr: z.string().trim().max(200).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(200).optional().or(z.literal("")),
 });
 
 export async function updateStaffAppointmentPrefill(
@@ -7798,11 +9671,18 @@ export async function updateStaffAppointmentPrefill(
   if (!usableAppointmentPrefill(input.line))
     throw new HttpError(400, "Write the appointment WhatsApp prefill.");
   const current = await publicAppointmentPrefill();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "appointmentprefill" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "appointmentprefill" },
-    update: { value: { line: input.line } },
-    create: { key: "appointmentprefill", value: { line: input.line } },
+    update: { value },
+    create: { key: "appointmentprefill", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -7814,7 +9694,7 @@ export async function updateStaffAppointmentPrefill(
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseSearchIcon = "Search";
@@ -7823,7 +9703,7 @@ function usableSearchIcon(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -7846,7 +9726,19 @@ export async function publicSearchIcon() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "searchicon" },
   });
-  return { line: readSearchIcon(setting?.value) };
+  const raw = setting?.value;
+  const line = readSearchIcon(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffSearchIcon(req: Request, res: Response) {
@@ -7857,6 +9749,8 @@ export async function staffSearchIcon(req: Request, res: Response) {
 
 const searchIconSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffSearchIcon(req: Request, res: Response) {
@@ -7866,11 +9760,18 @@ export async function updateStaffSearchIcon(req: Request, res: Response) {
   if (!usableSearchIcon(input.line))
     throw new HttpError(400, "Write the header Search icon label.");
   const current = await publicSearchIcon();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "searchicon" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "searchicon" },
-    update: { value: { line: input.line } },
-    create: { key: "searchicon", value: { line: input.line } },
+    update: { value },
+    create: { key: "searchicon", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -7882,7 +9783,7 @@ export async function updateStaffSearchIcon(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseSearchHouse = "Search the house";
@@ -7891,7 +9792,7 @@ function usableSearchHouse(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -7914,7 +9815,19 @@ export async function publicSearchHouse() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "searchhouse" },
   });
-  return { line: readSearchHouse(setting?.value) };
+  const raw = setting?.value;
+  const line = readSearchHouse(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffSearchHouse(req: Request, res: Response) {
@@ -7925,6 +9838,8 @@ export async function staffSearchHouse(req: Request, res: Response) {
 
 const searchHouseSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffSearchHouse(req: Request, res: Response) {
@@ -7934,11 +9849,18 @@ export async function updateStaffSearchHouse(req: Request, res: Response) {
   if (!usableSearchHouse(input.line))
     throw new HttpError(400, "Write the Search the house label.");
   const current = await publicSearchHouse();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "searchhouse" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "searchhouse" },
-    update: { value: { line: input.line } },
-    create: { key: "searchhouse", value: { line: input.line } },
+    update: { value },
+    create: { key: "searchhouse", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -7950,7 +9872,7 @@ export async function updateStaffSearchHouse(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseSearchPieces = "Search pieces";
@@ -7959,7 +9881,7 @@ function usableSearchPieces(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -7982,7 +9904,19 @@ export async function publicSearchPieces() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "searchpieces" },
   });
-  return { line: readSearchPieces(setting?.value) };
+  const raw = setting?.value;
+  const line = readSearchPieces(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffSearchPieces(req: Request, res: Response) {
@@ -7993,6 +9927,8 @@ export async function staffSearchPieces(req: Request, res: Response) {
 
 const searchPiecesSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffSearchPieces(req: Request, res: Response) {
@@ -8002,11 +9938,18 @@ export async function updateStaffSearchPieces(req: Request, res: Response) {
   if (!usableSearchPieces(input.line))
     throw new HttpError(400, "Write the Search pieces placeholder.");
   const current = await publicSearchPieces();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "searchpieces" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "searchpieces" },
-    update: { value: { line: input.line } },
-    create: { key: "searchpieces", value: { line: input.line } },
+    update: { value },
+    create: { key: "searchpieces", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -8018,7 +9961,7 @@ export async function updateStaffSearchPieces(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseSearchSubmit = "Search";
@@ -8027,7 +9970,7 @@ function usableSearchSubmit(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -8050,7 +9993,19 @@ export async function publicSearchSubmit() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "searchsubmit" },
   });
-  return { line: readSearchSubmit(setting?.value) };
+  const raw = setting?.value;
+  const line = readSearchSubmit(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffSearchSubmit(req: Request, res: Response) {
@@ -8061,6 +10016,8 @@ export async function staffSearchSubmit(req: Request, res: Response) {
 
 const searchSubmitSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffSearchSubmit(req: Request, res: Response) {
@@ -8070,11 +10027,18 @@ export async function updateStaffSearchSubmit(req: Request, res: Response) {
   if (!usableSearchSubmit(input.line))
     throw new HttpError(400, "Write the Search submit button text.");
   const current = await publicSearchSubmit();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "searchsubmit" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "searchsubmit" },
-    update: { value: { line: input.line } },
-    create: { key: "searchsubmit", value: { line: input.line } },
+    update: { value },
+    create: { key: "searchsubmit", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -8086,7 +10050,7 @@ export async function updateStaffSearchSubmit(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseOrderNow = "Order Now";
@@ -8095,7 +10059,7 @@ function usableOrderNow(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -8118,7 +10082,19 @@ export async function publicOrderNow() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "ordernow" },
   });
-  return { line: readOrderNow(setting?.value) };
+  const raw = setting?.value;
+  const line = readOrderNow(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffOrderNow(req: Request, res: Response) {
@@ -8129,6 +10105,8 @@ export async function staffOrderNow(req: Request, res: Response) {
 
 const orderNowSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffOrderNow(req: Request, res: Response) {
@@ -8138,11 +10116,18 @@ export async function updateStaffOrderNow(req: Request, res: Response) {
   if (!usableOrderNow(input.line))
     throw new HttpError(400, "Write the Order Now label.");
   const current = await publicOrderNow();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "ordernow" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "ordernow" },
-    update: { value: { line: input.line } },
-    create: { key: "ordernow", value: { line: input.line } },
+    update: { value },
+    create: { key: "ordernow", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -8154,7 +10139,7 @@ export async function updateStaffOrderNow(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseOrderPrefill =
@@ -8164,7 +10149,7 @@ function usableOrderPrefill(line: string) {
   return (
     line.length >= 10 &&
     line.length <= 200 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z.]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -8187,7 +10172,19 @@ export async function publicOrderPrefill() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "orderprefill" },
   });
-  return { line: readOrderPrefill(setting?.value) };
+  const raw = setting?.value;
+  const line = readOrderPrefill(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffOrderPrefill(req: Request, res: Response) {
@@ -8198,6 +10195,8 @@ export async function staffOrderPrefill(req: Request, res: Response) {
 
 const orderPrefillSchema = z.object({
   line: z.string().trim().min(10).max(200),
+  lineAr: z.string().trim().max(200).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(200).optional().or(z.literal("")),
 });
 
 export async function updateStaffOrderPrefill(req: Request, res: Response) {
@@ -8207,11 +10206,18 @@ export async function updateStaffOrderPrefill(req: Request, res: Response) {
   if (!usableOrderPrefill(input.line))
     throw new HttpError(400, "Write the Order WhatsApp prefill.");
   const current = await publicOrderPrefill();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "orderprefill" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "orderprefill" },
-    update: { value: { line: input.line } },
-    create: { key: "orderprefill", value: { line: input.line } },
+    update: { value },
+    create: { key: "orderprefill", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -8223,7 +10229,7 @@ export async function updateStaffOrderPrefill(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseBespokePrefill =
@@ -8233,7 +10239,7 @@ function usableBespokePrefill(line: string) {
   return (
     line.length >= 10 &&
     line.length <= 200 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z.]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -8256,7 +10262,19 @@ export async function publicBespokePrefill() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "bespokeprefill" },
   });
-  return { line: readBespokePrefill(setting?.value) };
+  const raw = setting?.value;
+  const line = readBespokePrefill(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffBespokePrefill(req: Request, res: Response) {
@@ -8267,6 +10285,8 @@ export async function staffBespokePrefill(req: Request, res: Response) {
 
 const bespokePrefillSchema = z.object({
   line: z.string().trim().min(10).max(200),
+  lineAr: z.string().trim().max(200).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(200).optional().or(z.literal("")),
 });
 
 export async function updateStaffBespokePrefill(req: Request, res: Response) {
@@ -8276,11 +10296,18 @@ export async function updateStaffBespokePrefill(req: Request, res: Response) {
   if (!usableBespokePrefill(input.line))
     throw new HttpError(400, "Write the Bespoke WhatsApp prefill.");
   const current = await publicBespokePrefill();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "bespokeprefill" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "bespokeprefill" },
-    update: { value: { line: input.line } },
-    create: { key: "bespokeprefill", value: { line: input.line } },
+    update: { value },
+    create: { key: "bespokeprefill", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -8292,7 +10319,7 @@ export async function updateStaffBespokePrefill(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseOrderHelpPrefill =
@@ -8302,7 +10329,7 @@ function usableOrderHelpPrefill(line: string) {
   return (
     line.length >= 10 &&
     line.length <= 200 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z.]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -8325,7 +10352,19 @@ export async function publicOrderHelpPrefill() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "orderhelpprefill" },
   });
-  return { line: readOrderHelpPrefill(setting?.value) };
+  const raw = setting?.value;
+  const line = readOrderHelpPrefill(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffOrderHelpPrefill(req: Request, res: Response) {
@@ -8336,6 +10375,8 @@ export async function staffOrderHelpPrefill(req: Request, res: Response) {
 
 const orderHelpPrefillSchema = z.object({
   line: z.string().trim().min(10).max(200),
+  lineAr: z.string().trim().max(200).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(200).optional().or(z.literal("")),
 });
 
 export async function updateStaffOrderHelpPrefill(
@@ -8348,11 +10389,18 @@ export async function updateStaffOrderHelpPrefill(
   if (!usableOrderHelpPrefill(input.line))
     throw new HttpError(400, "Write the Order help WhatsApp prefill.");
   const current = await publicOrderHelpPrefill();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "orderhelpprefill" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "orderhelpprefill" },
-    update: { value: { line: input.line } },
-    create: { key: "orderhelpprefill", value: { line: input.line } },
+    update: { value },
+    create: { key: "orderhelpprefill", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -8364,7 +10412,7 @@ export async function updateStaffOrderHelpPrefill(
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseProductPrefill =
@@ -8374,7 +10422,7 @@ function usableProductPrefill(line: string) {
   return (
     line.length >= 10 &&
     line.length <= 200 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z.]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -8397,7 +10445,19 @@ export async function publicProductPrefill() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "productprefill" },
   });
-  return { line: readProductPrefill(setting?.value) };
+  const raw = setting?.value;
+  const line = readProductPrefill(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffProductPrefill(req: Request, res: Response) {
@@ -8408,6 +10468,8 @@ export async function staffProductPrefill(req: Request, res: Response) {
 
 const productPrefillSchema = z.object({
   line: z.string().trim().min(10).max(200),
+  lineAr: z.string().trim().max(200).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(200).optional().or(z.literal("")),
 });
 
 export async function updateStaffProductPrefill(req: Request, res: Response) {
@@ -8417,11 +10479,18 @@ export async function updateStaffProductPrefill(req: Request, res: Response) {
   if (!usableProductPrefill(input.line))
     throw new HttpError(400, "Write the Product WhatsApp prefill.");
   const current = await publicProductPrefill();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "productprefill" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "productprefill" },
-    update: { value: { line: input.line } },
-    create: { key: "productprefill", value: { line: input.line } },
+    update: { value },
+    create: { key: "productprefill", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -8433,7 +10502,7 @@ export async function updateStaffProductPrefill(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseCheckoutPrefill = "Hello PERIS, my order is";
@@ -8442,7 +10511,7 @@ function usableCheckoutPrefill(line: string) {
   return (
     line.length >= 10 &&
     line.length <= 200 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z.]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -8465,7 +10534,19 @@ export async function publicCheckoutPrefill() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "checkoutprefill" },
   });
-  return { line: readCheckoutPrefill(setting?.value) };
+  const raw = setting?.value;
+  const line = readCheckoutPrefill(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffCheckoutPrefill(req: Request, res: Response) {
@@ -8476,6 +10557,8 @@ export async function staffCheckoutPrefill(req: Request, res: Response) {
 
 const checkoutPrefillSchema = z.object({
   line: z.string().trim().min(10).max(200),
+  lineAr: z.string().trim().max(200).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(200).optional().or(z.literal("")),
 });
 
 export async function updateStaffCheckoutPrefill(req: Request, res: Response) {
@@ -8485,11 +10568,18 @@ export async function updateStaffCheckoutPrefill(req: Request, res: Response) {
   if (!usableCheckoutPrefill(input.line))
     throw new HttpError(400, "Write the Checkout WhatsApp prefill.");
   const current = await publicCheckoutPrefill();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "checkoutprefill" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "checkoutprefill" },
-    update: { value: { line: input.line } },
-    create: { key: "checkoutprefill", value: { line: input.line } },
+    update: { value },
+    create: { key: "checkoutprefill", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -8501,7 +10591,7 @@ export async function updateStaffCheckoutPrefill(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseBespokeSendPrefill = "Bespoke request";
@@ -8510,7 +10600,7 @@ function usableBespokeSendPrefill(line: string) {
   return (
     line.length >= 10 &&
     line.length <= 200 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z.]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -8535,7 +10625,19 @@ export async function publicBespokeSendPrefill() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "bespokesendprefill" },
   });
-  return { line: readBespokeSendPrefill(setting?.value) };
+  const raw = setting?.value;
+  const line = readBespokeSendPrefill(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffBespokeSendPrefill(req: Request, res: Response) {
@@ -8546,6 +10648,8 @@ export async function staffBespokeSendPrefill(req: Request, res: Response) {
 
 const bespokeSendPrefillSchema = z.object({
   line: z.string().trim().min(10).max(200),
+  lineAr: z.string().trim().max(200).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(200).optional().or(z.literal("")),
 });
 
 export async function updateStaffBespokeSendPrefill(
@@ -8558,11 +10662,18 @@ export async function updateStaffBespokeSendPrefill(
   if (!usableBespokeSendPrefill(input.line))
     throw new HttpError(400, "Write the Bespoke send WhatsApp prefill.");
   const current = await publicBespokeSendPrefill();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "bespokesendprefill" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "bespokesendprefill" },
-    update: { value: { line: input.line } },
-    create: { key: "bespokesendprefill", value: { line: input.line } },
+    update: { value },
+    create: { key: "bespokesendprefill", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -8574,7 +10685,7 @@ export async function updateStaffBespokeSendPrefill(
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseSendWhatsApp = "Send on WhatsApp";
@@ -8583,7 +10694,7 @@ function usableSendWhatsApp(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -8606,7 +10717,19 @@ export async function publicSendWhatsApp() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "sendwhatsapp" },
   });
-  return { line: readSendWhatsApp(setting?.value) };
+  const raw = setting?.value;
+  const line = readSendWhatsApp(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffSendWhatsApp(req: Request, res: Response) {
@@ -8617,6 +10740,8 @@ export async function staffSendWhatsApp(req: Request, res: Response) {
 
 const sendWhatsAppSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffSendWhatsApp(req: Request, res: Response) {
@@ -8626,11 +10751,18 @@ export async function updateStaffSendWhatsApp(req: Request, res: Response) {
   if (!usableSendWhatsApp(input.line))
     throw new HttpError(400, "Write the Send on WhatsApp label.");
   const current = await publicSendWhatsApp();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "sendwhatsapp" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "sendwhatsapp" },
-    update: { value: { line: input.line } },
-    create: { key: "sendwhatsapp", value: { line: input.line } },
+    update: { value },
+    create: { key: "sendwhatsapp", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -8642,7 +10774,7 @@ export async function updateStaffSendWhatsApp(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseAskPiece = "Ask about this piece on WhatsApp";
@@ -8651,7 +10783,7 @@ function usableAskPiece(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -8674,7 +10806,19 @@ export async function publicAskPiece() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "askpiece" },
   });
-  return { line: readAskPiece(setting?.value) };
+  const raw = setting?.value;
+  const line = readAskPiece(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffAskPiece(req: Request, res: Response) {
@@ -8685,6 +10829,8 @@ export async function staffAskPiece(req: Request, res: Response) {
 
 const askPieceSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffAskPiece(req: Request, res: Response) {
@@ -8694,11 +10840,18 @@ export async function updateStaffAskPiece(req: Request, res: Response) {
   if (!usableAskPiece(input.line))
     throw new HttpError(400, "Write the Ask about this piece on WhatsApp label.");
   const current = await publicAskPiece();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "askpiece" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "askpiece" },
-    update: { value: { line: input.line } },
-    create: { key: "askpiece", value: { line: input.line } },
+    update: { value },
+    create: { key: "askpiece", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -8710,7 +10863,7 @@ export async function updateStaffAskPiece(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseTellBoutique = "Tell the boutique on WhatsApp";
@@ -8719,7 +10872,7 @@ function usableTellBoutique(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -8742,7 +10895,19 @@ export async function publicTellBoutique() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "tellboutique" },
   });
-  return { line: readTellBoutique(setting?.value) };
+  const raw = setting?.value;
+  const line = readTellBoutique(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffTellBoutique(req: Request, res: Response) {
@@ -8753,6 +10918,8 @@ export async function staffTellBoutique(req: Request, res: Response) {
 
 const tellBoutiqueSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffTellBoutique(req: Request, res: Response) {
@@ -8762,11 +10929,18 @@ export async function updateStaffTellBoutique(req: Request, res: Response) {
   if (!usableTellBoutique(input.line))
     throw new HttpError(400, "Write the Tell the boutique on WhatsApp label.");
   const current = await publicTellBoutique();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "tellboutique" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "tellboutique" },
-    update: { value: { line: input.line } },
-    create: { key: "tellboutique", value: { line: input.line } },
+    update: { value },
+    create: { key: "tellboutique", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -8778,7 +10952,7 @@ export async function updateStaffTellBoutique(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseWaBoutique = "WhatsApp the boutique";
@@ -8787,7 +10961,7 @@ function usableWaBoutique(line: string) {
   return (
     line.length >= 2 &&
     line.length <= 40 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -8810,7 +10984,19 @@ export async function publicWaBoutique() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "waboutique" },
   });
-  return { line: readWaBoutique(setting?.value) };
+  const raw = setting?.value;
+  const line = readWaBoutique(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffWaBoutique(req: Request, res: Response) {
@@ -8821,6 +11007,8 @@ export async function staffWaBoutique(req: Request, res: Response) {
 
 const waBoutiqueSchema = z.object({
   line: z.string().trim().min(2).max(40),
+  lineAr: z.string().trim().max(40).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
 export async function updateStaffWaBoutique(req: Request, res: Response) {
@@ -8830,11 +11018,18 @@ export async function updateStaffWaBoutique(req: Request, res: Response) {
   if (!usableWaBoutique(input.line))
     throw new HttpError(400, "Write the WhatsApp the boutique label.");
   const current = await publicWaBoutique();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "waboutique" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "waboutique" },
-    update: { value: { line: input.line } },
-    create: { key: "waboutique", value: { line: input.line } },
+    update: { value },
+    create: { key: "waboutique", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -8846,7 +11041,7 @@ export async function updateStaffWaBoutique(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseChatCta = "Chat with Us on WhatsApp";
@@ -8855,7 +11050,7 @@ function usableChatCta(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -8878,7 +11073,19 @@ export async function publicChatCta() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "chatcta" },
   });
-  return { line: readChatCta(setting?.value) };
+  const raw = setting?.value;
+  const line = readChatCta(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffChatCta(req: Request, res: Response) {
@@ -8889,6 +11096,8 @@ export async function staffChatCta(req: Request, res: Response) {
 
 const chatCtaSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffChatCta(req: Request, res: Response) {
@@ -8898,11 +11107,18 @@ export async function updateStaffChatCta(req: Request, res: Response) {
   if (!usableChatCta(input.line))
     throw new HttpError(400, "Write the Chat with Us on WhatsApp button text.");
   const current = await publicChatCta();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "chatcta" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "chatcta" },
-    update: { value: { line: input.line } },
-    create: { key: "chatcta", value: { line: input.line } },
+    update: { value },
+    create: { key: "chatcta", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -8914,7 +11130,7 @@ export async function updateStaffChatCta(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseExploreCta = "Explore Our Collections";
@@ -8923,7 +11139,7 @@ function usableExploreCta(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -8946,7 +11162,19 @@ export async function publicExploreCta() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "explorecta" },
   });
-  return { line: readExploreCta(setting?.value) };
+  const raw = setting?.value;
+  const line = readExploreCta(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffExploreCta(req: Request, res: Response) {
@@ -8957,6 +11185,8 @@ export async function staffExploreCta(req: Request, res: Response) {
 
 const exploreCtaSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffExploreCta(req: Request, res: Response) {
@@ -8966,11 +11196,18 @@ export async function updateStaffExploreCta(req: Request, res: Response) {
   if (!usableExploreCta(input.line))
     throw new HttpError(400, "Write the Explore Our Collections button text.");
   const current = await publicExploreCta();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "explorecta" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "explorecta" },
-    update: { value: { line: input.line } },
-    create: { key: "explorecta", value: { line: input.line } },
+    update: { value },
+    create: { key: "explorecta", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -8982,7 +11219,7 @@ export async function updateStaffExploreCta(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseFittingRoom = "From the fitting room";
@@ -8991,7 +11228,7 @@ function usableFittingRoom(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -9014,7 +11251,19 @@ export async function publicFittingRoom() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "fittingroom" },
   });
-  return { line: readFittingRoom(setting?.value) };
+  const raw = setting?.value;
+  const line = readFittingRoom(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffFittingRoom(req: Request, res: Response) {
@@ -9025,6 +11274,8 @@ export async function staffFittingRoom(req: Request, res: Response) {
 
 const fittingRoomSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffFittingRoom(req: Request, res: Response) {
@@ -9034,11 +11285,18 @@ export async function updateStaffFittingRoom(req: Request, res: Response) {
   if (!usableFittingRoom(input.line))
     throw new HttpError(400, "Write the fitting room heading.");
   const current = await publicFittingRoom();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "fittingroom" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "fittingroom" },
-    update: { value: { line: input.line } },
-    create: { key: "fittingroom", value: { line: input.line } },
+    update: { value },
+    create: { key: "fittingroom", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -9050,7 +11308,7 @@ export async function updateStaffFittingRoom(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
 }
 
 const houseInstagramLink = "Open Instagram";
@@ -9059,7 +11317,7 @@ function usableInstagramLink(line: string) {
   return (
     line.length >= 8 &&
     line.length <= 80 &&
-    /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) &&
+    /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
   );
 }
@@ -9082,7 +11340,19 @@ export async function publicInstagramLink() {
   const setting = await prisma.storeSetting.findUnique({
     where: { key: "instagramlink" },
   });
-  return { line: readInstagramLink(setting?.value) };
+  const raw = setting?.value;
+  const line = readInstagramLink(raw);
+  const lineAr =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
+    typeof (raw as { lineAr?: unknown }).lineAr === "string"
+      ? (raw as { lineAr: string }).lineAr.trim() || undefined
+      : undefined;
+  const lineRu =
+    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
+    typeof (raw as { lineRu?: unknown }).lineRu === "string"
+      ? (raw as { lineRu: string }).lineRu.trim() || undefined
+      : undefined;
+  return { line, lineAr, lineRu };
 }
 
 export async function staffInstagramLink(req: Request, res: Response) {
@@ -9093,6 +11363,8 @@ export async function staffInstagramLink(req: Request, res: Response) {
 
 const instagramLinkSchema = z.object({
   line: z.string().trim().min(8).max(80),
+  lineAr: z.string().trim().max(80).optional().or(z.literal("")),
+  lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function updateStaffInstagramLink(req: Request, res: Response) {
@@ -9102,11 +11374,18 @@ export async function updateStaffInstagramLink(req: Request, res: Response) {
   if (!usableInstagramLink(input.line))
     throw new HttpError(400, "Write the Open Instagram link text.");
   const current = await publicInstagramLink();
-  if (current.line === input.line) return current;
+  if (
+    current.line === input.line &&
+    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
+    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+  )
+    return current;
+    const existing = await prisma.storeSetting.findUnique({ where: { key: "instagramlink" } });
+  const value = mergeLocalizedValue(existing?.value, input);
   await prisma.storeSetting.upsert({
     where: { key: "instagramlink" },
-    update: { value: { line: input.line } },
-    create: { key: "instagramlink", value: { line: input.line } },
+    update: { value },
+    create: { key: "instagramlink", value },
   });
   await prisma.auditLog.create({
     data: {
@@ -9118,18 +11397,30 @@ export async function updateStaffInstagramLink(req: Request, res: Response) {
       ip: req.ip,
     },
   });
-  return { line: input.line };
+  return { line: value.line, lineAr: value.lineAr, lineRu: value.lineRu };
+}
+
+function presentAnnouncement(row: {
+  id: string;
+  message: string;
+  messageAr?: string | null;
+  messageRu?: string | null;
+  isActive: boolean;
+}) {
+  return {
+    id: row.id,
+    message: row.message,
+    messageAr: row.messageAr || "",
+    messageRu: row.messageRu || "",
+    isActive: row.isActive,
+  };
 }
 
 export async function staffAnnouncements(req: Request, res: Response) {
   const actor = await requireStaff(req, res, "content.write");
   if (!actor) return null;
   const rows = await prisma.announcement.findMany({ orderBy: { id: "asc" } });
-  return rows.map((row) => ({
-    id: row.id,
-    message: row.message,
-    isActive: row.isActive,
-  }));
+  return rows.map(presentAnnouncement);
 }
 
 const announcementSchema = z.object({
@@ -9146,12 +11437,7 @@ export async function updateStaffAnnouncement(
   const input = announcementSchema.parse(req.body);
   const existing = await prisma.announcement.findUnique({ where: { id } });
   if (!existing) throw new HttpError(404, "That notice is not on the desk.");
-  if (existing.isActive === input.isActive)
-    return {
-      id: existing.id,
-      message: existing.message,
-      isActive: existing.isActive,
-    };
+  if (existing.isActive === input.isActive) return presentAnnouncement(existing);
   const notice = await prisma.announcement.update({
     where: { id: existing.id },
     data: { isActive: input.isActive },
@@ -9166,11 +11452,13 @@ export async function updateStaffAnnouncement(
       ip: req.ip,
     },
   });
-  return { id: notice.id, message: notice.message, isActive: notice.isActive };
+  return presentAnnouncement(notice);
 }
 
 const announcementLineSchema = z.object({
   message: z.string().trim().min(8).max(160),
+  messageAr: z.string().trim().max(160).optional().or(z.literal("")),
+  messageRu: z.string().trim().max(160).optional().or(z.literal("")),
 });
 
 export async function updateStaffAnnouncementLine(
@@ -9183,15 +11471,13 @@ export async function updateStaffAnnouncementLine(
   const input = announcementLineSchema.parse(req.body);
   const existing = await prisma.announcement.findUnique({ where: { id } });
   if (!existing) throw new HttpError(404, "That notice is not on the desk.");
-  if (existing.message === input.message)
-    return {
-      id: existing.id,
-      message: existing.message,
-      isActive: existing.isActive,
-    };
   const notice = await prisma.announcement.update({
     where: { id: existing.id },
-    data: { message: input.message },
+    data: {
+      message: input.message,
+      messageAr: input.messageAr?.trim() || null,
+      messageRu: input.messageRu?.trim() || null,
+    },
   });
   await prisma.auditLog.create({
     data: {
@@ -9203,7 +11489,7 @@ export async function updateStaffAnnouncementLine(
       ip: req.ip,
     },
   });
-  return { id: notice.id, message: notice.message, isActive: notice.isActive };
+  return presentAnnouncement(notice);
 }
 
 export async function staffInventory(req: Request, res: Response) {
@@ -10767,9 +13053,13 @@ function presentStock(variant: {
 function presentStaffProduct(product: {
   id: string;
   name: string;
+  nameAr?: string | null;
+  nameRu?: string | null;
   slug: string;
   styleCode: string;
   description: string;
+  descriptionAr?: string | null;
+  descriptionRu?: string | null;
   fabricDetails: string;
   basePriceFils: number;
   quoteRequired?: boolean;
@@ -10789,7 +13079,14 @@ function presentStaffProduct(product: {
     color?: { id: string; name: string; hex: string } | null;
   }[];
   variants?: {
-    color: { id: string; name: string; hex: string; isActive: boolean };
+    color: {
+      id: string;
+      name: string;
+      nameAr?: string | null;
+      nameRu?: string | null;
+      hex: string;
+      isActive: boolean;
+    };
   }[];
 }) {
   const collection = product.categories[0]?.category;
@@ -10804,18 +13101,25 @@ function presentStaffProduct(product: {
   }));
   const primary = images[0];
   const hover = images[1];
-  const colors = new Map<string, { id: string; name: string; hex: string }>();
+  const colors = new Map<
+    string,
+    { id: string; name: string; nameAr?: string; nameRu?: string; hex: string }
+  >();
   for (const variant of product.variants ?? []) {
     if (!variant.color.isActive) continue;
     colors.set(variant.color.id, {
       id: variant.color.id,
       name: variant.color.name,
+      nameAr: variant.color.nameAr || undefined,
+      nameRu: variant.color.nameRu || undefined,
       hex: variant.color.hex,
     });
   }
   return {
     id: product.id,
     name: product.name,
+    nameAr: product.nameAr || "",
+    nameRu: product.nameRu || "",
     slug: product.slug,
     styleCode: product.styleCode,
     imageUrl: primary?.url ?? "",
@@ -10825,6 +13129,8 @@ function presentStaffProduct(product: {
     alt: primary?.alt ?? "",
     position: primary?.position || "center",
     description: product.description,
+    descriptionAr: product.descriptionAr || "",
+    descriptionRu: product.descriptionRu || "",
     fabric: product.fabricDetails,
     priceFils: product.quoteRequired ? null : product.basePriceFils,
     compareAtFils: product.compareAtFils,

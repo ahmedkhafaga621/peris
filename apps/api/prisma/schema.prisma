@@ -237,26 +237,34 @@ model MeasurementProfile {
 }
 
 model Category {
-  id          String            @id @default(cuid())
-  parentId    String?
-  name        String
-  slug        String            @unique
-  description String
-  imageUrl    String?
-  sortOrder   Int               @default(0)
-  isPublished Boolean           @default(true)
-  parent      Category?         @relation("CategoryTree", fields: [parentId], references: [id])
-  children    Category[]        @relation("CategoryTree")
-  products    ProductCategory[]
-  coupons     CouponCategory[]
+  id             String            @id @default(cuid())
+  parentId       String?
+  name           String
+  nameAr         String?
+  nameRu         String?
+  slug           String            @unique
+  description    String
+  descriptionAr  String?
+  descriptionRu  String?
+  imageUrl       String?
+  sortOrder      Int               @default(0)
+  isPublished    Boolean           @default(true)
+  parent         Category?         @relation("CategoryTree", fields: [parentId], references: [id])
+  children       Category[]        @relation("CategoryTree")
+  products       ProductCategory[]
+  coupons        CouponCategory[]
 }
 
 model Product {
   id             String            @id @default(cuid())
   name           String
+  nameAr         String?
+  nameRu         String?
   slug           String            @unique
   styleCode      String            @unique
   description    String
+  descriptionAr  String?
+  descriptionRu  String?
   fabricDetails  String
   productType    ProductType       @default(READY_TO_WEAR)
   basePriceFils  Int
@@ -306,6 +314,8 @@ model ProductImage {
 model Color {
   id        String           @id @default(cuid())
   name      String           @unique
+  nameAr    String?
+  nameRu    String?
   hex       String
   sortOrder Int              @default(0)
   isActive  Boolean          @default(true)
@@ -655,6 +665,10 @@ model CmsPage {
   slug      String     @unique
   title     String
   body      String
+  titleAr   String?
+  bodyAr    String?
+  titleRu   String?
+  bodyRu    String?
   status    PageStatus @default(PENDING_APPROVAL)
 }
 
@@ -669,9 +683,11 @@ model Banner {
 }
 
 model Announcement {
-  id       String  @id @default(cuid())
-  message  String
-  isActive Boolean @default(true)
+  id        String  @id @default(cuid())
+  message   String
+  messageAr String?
+  messageRu String?
+  isActive  Boolean @default(true)
 }
 
 model StoreSetting {

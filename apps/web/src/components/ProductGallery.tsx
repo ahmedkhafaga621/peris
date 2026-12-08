@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { CatalogImage } from "@/data/catalog";
+import { useT } from "@/lib/locale";
 
 type ProductGalleryProps = {
   images: CatalogImage[];
@@ -12,6 +13,7 @@ export function ProductGallery({
   colorKey = "all",
   className = "",
 }: ProductGalleryProps) {
+  const t = useT();
   const [active, setActive] = useState(0);
   const thumbsRef = useRef<HTMLDivElement>(null);
 
@@ -58,7 +60,7 @@ export function ProductGallery({
             <button
               type="button"
               className="gallery-nav gallery-nav--prev"
-              aria-label="Previous photograph"
+              aria-label={t("gallery.prev")}
               onClick={() => step(-1)}
             >
               ‹
@@ -66,7 +68,7 @@ export function ProductGallery({
             <button
               type="button"
               className="gallery-nav gallery-nav--next"
-              aria-label="Next photograph"
+              aria-label={t("gallery.next")}
               onClick={() => step(1)}
             >
               ›
@@ -90,7 +92,7 @@ export function ProductGallery({
                   ? "gallery-thumb is-active"
                   : "gallery-thumb"
               }
-              aria-label={`Photograph ${index + 1}`}
+              aria-label={t("gallery.photo", { n: index + 1 })}
               aria-current={index === active ? "true" : undefined}
               onClick={() => setActive(index)}
             >

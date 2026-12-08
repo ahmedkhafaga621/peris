@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useCartCount } from "@/store/useCart";
@@ -8,17 +8,9 @@ import { useSearchHouse } from "@/hooks/useSearchHouse";
 import { useSearchIcon } from "@/hooks/useSearchIcon";
 import { useSearchPieces } from "@/hooks/useSearchPieces";
 import { useSearchSubmit } from "@/hooks/useSearchSubmit";
+import { useT } from "@/lib/locale";
+import { LanguageSwitcher } from "./LanguageSwitcher";
 import { IconAccount, IconBag, IconHeart, IconMenu, IconSearch } from "./Icons";
-
-const links = [
-  { to: "/", label: "Home", end: true },
-  { to: "/shop", label: "Shop" },
-  { to: "/new-arrivals", label: "New Arrivals" },
-  { to: "/collections", label: "Collections" },
-  { to: "/about", label: "About" },
-  { to: "/bespoke", label: "Bespoke" },
-  { to: "/contact", label: "Contact" },
-];
 
 export function Header({
   storeName,
@@ -27,6 +19,19 @@ export function Header({
   storeName: string;
   logo: string;
 }) {
+  const t = useT();
+  const links = useMemo(
+    () => [
+      { to: "/", label: t("nav.home"), end: true as const },
+      { to: "/shop", label: t("nav.shop") },
+      { to: "/new-arrivals", label: t("nav.newArrivals") },
+      { to: "/collections", label: t("nav.collections") },
+      { to: "/about", label: t("nav.about") },
+      { to: "/bespoke", label: t("nav.bespoke") },
+      { to: "/contact", label: t("nav.contact") },
+    ],
+    [t],
+  );
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -79,17 +84,21 @@ export function Header({
         <button
           type="button"
           className="icon-btn menu-btn"
-          aria-label="Menu"
+          aria-label={t("header.menu")}
           aria-expanded={menuOpen}
           aria-controls="mobile-nav"
           onClick={() => setMenuOpen(true)}
         >
           <IconMenu />
         </button>
-        <NavLink to="/" className="logo-link" aria-label={`${storeName} home`}>
+        <NavLink
+          to="/"
+          className="logo-link"
+          aria-label={t("header.logoHome", { name: storeName })}
+        >
           <img src={mark} alt={storeName} />
         </NavLink>
-        <nav className="desktop-nav" aria-label="Primary">
+        <nav className="desktop-nav" aria-label={t("nav.primary")}>
           {links.map((link) => (
             <NavLink key={link.to} to={link.to} end={link.end}>
               {link.label}
@@ -97,6 +106,7 @@ export function Header({
           ))}
         </nav>
         <div className="header-tools">
+          <LanguageSwitcher />
           <button
             type="button"
             className="icon-btn"
@@ -108,14 +118,18 @@ export function Header({
           <NavLink
             to={user ? "/account" : "/account/login"}
             className="icon-btn"
-            aria-label={user ? `Account, ${user.firstName}` : "Account"}
+            aria-label={
+              user
+                ? t("header.accountNamed", { name: user.firstName })
+                : t("header.account")
+            }
           >
             <IconAccount />
           </NavLink>
           <NavLink
             to="/wishlist"
             className="icon-btn"
-            aria-label={`Wishlist, ${saved} saved`}
+            aria-label={t("header.wishlist", { count: saved })}
           >
             <IconHeart />
             {saved > 0 ? <span className="bag-count">{saved}</span> : null}
@@ -123,7 +137,7 @@ export function Header({
           <NavLink
             to="/cart"
             className="icon-btn"
-            aria-label={`Bag, ${count} items`}
+            aria-label={t("header.bag", { count })}
           >
             <IconBag />
             {count > 0 ? <span className="bag-count">{count}</span> : null}
@@ -159,16 +173,19 @@ export function Header({
               <header>
                 <p>PÉRIS</p>
                 <button type="button" onClick={() => setMenuOpen(false)}>
-                  Close
+                  {t("nav.close")}
                 </button>
               </header>
-              <nav aria-label="Mobile">
+              <nav aria-label={t("nav.mobile")}>
                 {links.map((link) => (
                   <NavLink key={link.to} to={link.to} end={link.end}>
                     {link.label}
                   </NavLink>
                 ))}
               </nav>
+              <div className="mobile-nav__lang">
+                <LanguageSwitcher />
+              </div>
             </div>,
             document.body,
           )

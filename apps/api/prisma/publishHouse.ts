@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { PrismaClient } from "@prisma/client";
 import { housePolicies } from "./housePolicies.js";
+import { starterPolicyLocales } from "./starterLocales.js";
 
 const require = createRequire(import.meta.url);
 
@@ -158,12 +159,43 @@ if (hidden.count > 0) {
 }
 
 for (const [slug, title, body] of housePolicies) {
+  const locales = starterPolicyLocales[slug];
   const existing = await prisma.cmsPage.findUnique({ where: { slug } });
-  if (existing) continue;
-  await prisma.cmsPage.create({
-    data: { slug, title, body, status: "PUBLISHED" },
-  });
-  console.log(`Created policy page ${slug}.`);
+  if (!existing) {
+    await prisma.cmsPage.create({
+      data: {
+        slug,
+        title,
+        body,
+        status: "PUBLISHED",
+        ...(locales
+          ? {
+              titleAr: locales.titleAr,
+              bodyAr: locales.bodyAr,
+              titleRu: locales.titleRu,
+              bodyRu: locales.bodyRu,
+            }
+          : {}),
+      },
+    });
+    console.log(`Created policy page ${slug}.`);
+    continue;
+  }
+  if (
+    locales &&
+    (!existing.titleAr || !existing.bodyAr || !existing.titleRu || !existing.bodyRu)
+  ) {
+    await prisma.cmsPage.update({
+      where: { slug },
+      data: {
+        titleAr: existing.titleAr || locales.titleAr,
+        bodyAr: existing.bodyAr || locales.bodyAr,
+        titleRu: existing.titleRu || locales.titleRu,
+        bodyRu: existing.bodyRu || locales.bodyRu,
+      },
+    });
+    console.log(`Filled policy locales for ${slug}.`);
+  }
 }
 
 await prisma.$disconnect();

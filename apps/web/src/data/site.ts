@@ -155,91 +155,91 @@ export function instagramHandle(line: string) {
 }
 
 export function usableParent(line: string) {
-  return /^[A-Za-z][A-Za-z .'-]{1,39}$/.test(line);
+  return /^\S[\s\S]{1,39}$/.test(line);
 }
 
 export function usableStory(line: string) {
-  return line.length >= 40 && line.length <= 800 && /^[A-Za-z]/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 40 && line.length <= 800 && /^\S/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableWelcome(line: string) {
-  return line.length >= 40 && line.length <= 400 && /^[A-Za-z]/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 40 && line.length <= 400 && /^\S/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableHero(line: string) {
-  return line.length >= 12 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*\.$/.test(line);
+  return line.length >= 12 && line.length <= 80 && /^\S[\s\S]*\.$/.test(line);
 }
 
 export function usableIntro(line: string) {
-  return line.length >= 40 && line.length <= 400 && /^[A-Za-z]/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 40 && line.length <= 400 && /^\S/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableHeading(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line);
 }
 
 export function usableFitting(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line);
 }
 
 export function usableTailoring(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line);
 }
 
 export function usablePrecision(line: string) {
-  return line.length >= 40 && line.length <= 400 && /^[A-Za-z]/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 40 && line.length <= 400 && /^\S/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usablePremium(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line);
 }
 
 export function usableHandpick(line: string) {
-  return line.length >= 40 && line.length <= 400 && /^[A-Za-z]/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 40 && line.length <= 400 && /^\S/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableCraftsmanship(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line);
 }
 
 export function usableDetail(line: string) {
-  return line.length >= 40 && line.length <= 400 && /^[A-Za-z]/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 40 && line.length <= 400 && /^\S/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableSample(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line);
 }
 
 export function usableHem(line: string) {
-  return line.length >= 40 && line.length <= 400 && /^[A-Za-z]/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 40 && line.length <= 400 && /^\S/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableSketch(line: string) {
-  return line.length >= 40 && line.length <= 400 && /^[A-Za-z]/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 40 && line.length <= 400 && /^\S/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableDay(line: string) {
-  return line.length >= 40 && line.length <= 400 && /^[A-Za-z]/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 40 && line.length <= 400 && /^\S/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableNotes(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line);
 }
 
 export function usableList(line: string) {
-  return line.length >= 40 && line.length <= 400 && /^[A-Za-z]/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 40 && line.length <= 400 && /^\S/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableFooter(line: string) {
-  return line.length >= 40 && line.length <= 400 && /^[A-Za-z]/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 40 && line.length <= 400 && /^\S/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableWays(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line);
 }
 
 export function usablePieces(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line);
 }
 
 export function usableFollow(line: string) {
@@ -247,79 +247,79 @@ export function usableFollow(line: string) {
 }
 
 export function usableCity(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableCollect(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableShopEyebrow(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableCheckoutEyebrow(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableConfirmationEyebrow(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableBagEyebrow(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableSummaryEyebrow(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableAccountEyebrow(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableWishlistEyebrow(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableSearchEyebrow(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableSearchIcon(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableSearchHouse(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableSearchPieces(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableSearchSubmit(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableOrderNow(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableSendWhatsApp(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableAskPiece(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableTellBoutique(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableWaBoutique(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableOrderPrefill(line: string) {
@@ -399,11 +399,11 @@ export function usablePolicyBanner(line: string) {
 }
 
 export function usableSkuLabel(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableMaintenanceEyebrow(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableNotFoundEyebrow(line: string) {
@@ -411,147 +411,147 @@ export function usableNotFoundEyebrow(line: string) {
 }
 
 export function usableTrackEyebrow(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableSizeGuideEyebrow(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableFaqEyebrow(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usablePolicyEyebrow(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableBespokeEyebrow(line: string) {
-  return line.length >= 2 && line.length <= 40 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 40 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableAppointmentEyebrow(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableContactEyebrow(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableCommission(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableSellers(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableDebut(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableAbode(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableWhy(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableSocial(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableTestimonials(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableCorrespondence(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableReviewNote(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableInstagramLink(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableFittingRoom(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableExploreCta(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableChatCta(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableBeginCta(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableViewEdit(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableViewPiece(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableReadStory(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableEmailLabel(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableSubscribeButton(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableListMessage(line: string) {
-  return line.length >= 20 && line.length <= 120 && /^[A-Za-z]/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 20 && line.length <= 120 && /^\S/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableEmailError(line: string) {
-  return line.length >= 20 && line.length <= 120 && /^[A-Za-z]/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 20 && line.length <= 120 && /^\S/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableFooterNewsletter(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableFooterEmail(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableFooterSubscribe(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableFooterListMessage(line: string) {
-  return line.length >= 20 && line.length <= 120 && /^[A-Za-z]/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 20 && line.length <= 120 && /^\S/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableFooterError(line: string) {
-  return line.length >= 20 && line.length <= 120 && /^[A-Za-z]/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 20 && line.length <= 120 && /^\S/.test(line) && /[.!?]$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableFooterQuickLinks(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableFooterSupport(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableFooterBoutique(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^[A-Za-z][A-Za-z, .'-]*[A-Za-z]$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableReasonIndex(line: string) {

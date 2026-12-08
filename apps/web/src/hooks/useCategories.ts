@@ -1,10 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { collections } from "@/data/catalog";
+import { pickLocalizedField, useLocale } from "@/lib/locale";
 
 export type HouseCollection = {
   slug: string;
   name: string;
+  nameAr?: string;
+  nameRu?: string;
   description: string;
+  descriptionAr?: string;
+  descriptionRu?: string;
   image?: string;
   position?: string;
 };
@@ -24,26 +29,39 @@ async function fetchCategories(): Promise<HouseCollection[]> {
     categories: {
       slug: string;
       name: string;
+      nameAr?: string | null;
+      nameRu?: string | null;
       description: string;
+      descriptionAr?: string | null;
+      descriptionRu?: string | null;
       imageUrl?: string | null;
     }[];
   };
   return body.categories.map((category) => {
     const visual = collectionVisuals.get(category.slug);
+    const fallback = collections.find((item) => item.slug === category.slug);
     return {
       slug: category.slug,
       name: category.name,
+      nameAr: category.nameAr || fallback?.nameAr,
+      nameRu: category.nameRu || fallback?.nameRu,
       description: category.description,
+      descriptionAr: category.descriptionAr || fallback?.descriptionAr,
+      descriptionRu: category.descriptionRu || fallback?.descriptionRu,
       image: category.imageUrl || visual?.image,
       position: visual?.position,
     };
   });
 }
 
-const houseCollections = collections.map((collection) => ({
+const houseCollections: HouseCollection[] = collections.map((collection) => ({
   slug: collection.slug,
   name: collection.name,
+  nameAr: collection.nameAr,
+  nameRu: collection.nameRu,
   description: collection.description,
+  descriptionAr: collection.descriptionAr,
+  descriptionRu: collection.descriptionRu,
   image: collection.image || undefined,
   position: collection.position,
 }));
@@ -60,8 +78,22 @@ export function useCategoriesQuery() {
 }
 
 export function useCategories() {
+  const { locale } = useLocale();
   const query = useCategoriesQuery();
-  if (query.data) return query.data;
-  if (query.isError) return houseCollections;
-  return houseCollections;
+  const rows = query.data ?? (query.isError ? houseCollections : houseCollections);
+  return rows.map((collection) => ({
+    ...collection,
+    name: pickLocalizedField(
+      locale,
+      collection.name,
+      collection.nameAr,
+      collection.nameRu,
+    ),
+    description: pickLocalizedField(
+      locale,
+      collection.description,
+      collection.descriptionAr,
+      collection.descriptionRu,
+    ),
+  }));
 }

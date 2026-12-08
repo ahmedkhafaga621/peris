@@ -298,9 +298,11 @@ test("Stage 7: bespoke quote → accept → convert", async () => {
   assert.equal(options.status, 200);
   const designs = options.json.designs as string[];
   const fabrics = options.json.fabrics as string[];
-  const colors = options.json.colors as string[];
+  const colors = options.json.colors as Array<string | { name: string }>;
   const lengths = options.json.lengths as number[];
   assert.ok(designs.length && fabrics.length && colors.length && lengths.length);
+  const colorName =
+    typeof colors[0] === "string" ? colors[0] : colors[0].name;
 
   const created = await api(
     null,
@@ -312,7 +314,7 @@ test("Stage 7: bespoke quote → accept → convert", async () => {
       phone: "+971501234569",
       design: designs[0],
       fabric: fabrics[0],
-      color: colors[0],
+      color: colorName,
       heightCm: 165,
       shoulderCm: 40,
       sleeveCm: 58,

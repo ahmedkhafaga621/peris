@@ -343,6 +343,49 @@ button {
   flex-shrink: 0;
 }
 
+.tri-fields {
+  display: grid;
+  gap: 14px;
+  margin: 16px 0;
+}
+
+.tri-fields .field textarea {
+  width: 100%;
+}
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-end: 6px;
+}
+
+.lang-switch__btn {
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  opacity: 0.62;
+}
+
+.lang-switch__btn[aria-pressed="true"] {
+  opacity: 1;
+  border-bottom: 1px solid currentColor;
+}
+
+.site-header--over-hero .lang-switch__btn {
+  color: #fff;
+}
+
+.mobile-nav__lang {
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+
 .icon-btn {
   width: 40px;
   height: 40px;

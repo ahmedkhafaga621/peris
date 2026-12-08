@@ -2,6 +2,10 @@ import { createRequire } from "node:module";
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
 import { housePolicies as policies } from "./housePolicies.js";
+import {
+  starterCopyLocales,
+  starterPolicyLocales,
+} from "./starterLocales.js";
 
 export { policies };
 
@@ -94,28 +98,84 @@ async function main() {
   });
 
   const categories = [
-    ["casual-elegance", "Casual Elegance", "Practical, comfortable, and effortlessly chic for your everyday wear.", 1],
-    ["evening-occasions", "Evening & Occasions", "Luxurious designs and exquisite embroidery to make you shine on your special nights.", 2],
-    ["bespoke-designs", "Bespoke Designs", "Design your own Abaya, and let our master tailors turn your vision into reality.", 3],
+    [
+      "casual-elegance",
+      "Casual Elegance",
+      "Practical, comfortable, and effortlessly chic for your everyday wear.",
+      "أناقة يومية",
+      "عملية ومريحة وأنيقة بسلاسة لإطلالتك اليومية.",
+      "Повседневная элегантность",
+      "Практично, комфортно и легко для каждого дня.",
+      1,
+    ],
+    [
+      "evening-occasions",
+      "Evening & Occasions",
+      "Luxurious designs and exquisite embroidery to make you shine on your special nights.",
+      "مسائيات ومناسبات",
+      "تصاميم فاخرة وتطريز راقٍ لتلمعين في لياليك الخاصة.",
+      "Вечер и особые случаи",
+      "Роскошные модели и изысканная вышивка для особых вечеров.",
+      2,
+    ],
+    [
+      "bespoke-designs",
+      "Bespoke Designs",
+      "Design your own Abaya, and let our master tailors turn your vision into reality.",
+      "تصاميم حسب الطلب",
+      "صمّمي عباءتك، ودع خياطينا يحولون رؤيتك إلى واقع.",
+      "Индивидуальный дизайн",
+      "Создайте свою абаю — мастера воплотят ваш замысел.",
+      3,
+    ],
   ] as const;
-  for (const [slug, name, description, sortOrder] of categories) {
+  for (const [
+    slug,
+    name,
+    description,
+    nameAr,
+    descriptionAr,
+    nameRu,
+    descriptionRu,
+    sortOrder,
+  ] of categories) {
+    const existing = await prisma.category.findUnique({ where: { slug } });
     await prisma.category.upsert({
       where: { slug },
-      update: { sortOrder },
-      create: { slug, name, description, sortOrder },
+      update: {
+        sortOrder,
+        nameAr: existing?.nameAr || nameAr,
+        descriptionAr: existing?.descriptionAr || descriptionAr,
+        nameRu: existing?.nameRu || nameRu,
+        descriptionRu: existing?.descriptionRu || descriptionRu,
+      },
+      create: {
+        slug,
+        name,
+        description,
+        nameAr,
+        descriptionAr,
+        nameRu,
+        descriptionRu,
+        sortOrder,
+      },
     });
   }
 
   const colors = [
-    ["Black", "#161616", 1],
-    ["Sand", "#cbbfa8", 2],
-    ["Burgundy", "#751629", 3],
-    ["Stone", "#9aa3a8", 4],
-    ["Ivory", "#f3efe4", 5],
-    ["Olive", "#5e6554", 6],
+    ["Black", "أسود", "Чёрный", "#161616", 1],
+    ["Sand", "رملي", "Песочный", "#cbbfa8", 2],
+    ["Burgundy", "عنابي", "Бордовый", "#751629", 3],
+    ["Stone", "حجري", "Каменный", "#9aa3a8", 4],
+    ["Ivory", "عاجي", "Слоновая кость", "#f3efe4", 5],
+    ["Olive", "زيتوني", "Оливковый", "#5e6554", 6],
   ] as const;
-  for (const [name, hex, sortOrder] of colors) {
-    await prisma.color.upsert({ where: { name }, update: { hex, sortOrder }, create: { name, hex, sortOrder } });
+  for (const [name, nameAr, nameRu, hex, sortOrder] of colors) {
+    await prisma.color.upsert({
+      where: { name },
+      update: { hex, sortOrder, nameAr, nameRu },
+      create: { name, nameAr, nameRu, hex, sortOrder },
+    });
   }
 
   const sizes = ["XS", "S", "M", "L", "XL", "2XL", "3XL"];
@@ -237,9 +297,48 @@ async function main() {
   const fabric = await prisma.fabric.findUniqueOrThrow({ where: { name: "Sample crepe" } });
   const allSizes = await prisma.size.findMany();
   const lengths = await prisma.lengthOption.findMany();
+  const productLocales: Record<
+    string,
+    { nameAr: string; nameRu: string; descriptionAr: string; descriptionRu: string }
+  > = {
+    "zahra-button-abaya": {
+      nameAr: "عباءة زهرة بأزرار",
+      nameRu: "Абая Zahra с пуговицами",
+      descriptionAr:
+        "عباءة جاكار زهرية سوداء بصفين من الأزرار الذهبية وأساور مطابقة، مع شيلة من القماش نفسه.",
+      descriptionRu:
+        "Чёрная жаккардовая абая с двумя рядами золотых пуговиц и шейлой из той же ткани.",
+    },
+    "lina-piped-abaya": {
+      nameAr: "عباءة لينا بحواف",
+      nameRu: "Абая Lina с кантом",
+      descriptionAr:
+        "عباءة سوداء بنسيج بارز وكَنت أبيض على الرقبة والأمام والأساور، تُغلق بزِر زخرفي واحد.",
+      descriptionRu:
+        "Чёрная фактурная абая с белым кантом по горловине, переду и манжетам.",
+    },
+    "hala-bead-abaya": {
+      nameAr: "عباءة هالة بالخرز",
+      nameRu: "Абая Hala с бисером",
+      descriptionAr:
+        "عباءة زهرية سوداء بحافة أمامية مطرزة بالخرز وأساور مطرزة، تُرتدى مع شيلة شفافة.",
+      descriptionRu:
+        "Чёрная цветочная абая с бисерным краем и манжетами, со прозрачной шейлой.",
+    },
+    "yasmin-column-abaya": {
+      nameAr: "عباءة ياسمين عمودية",
+      nameRu: "Абая Yasmin-колонна",
+      descriptionAr:
+        "عمود ساتان زيتوني بفتحة أمامية هادئة وجوهرة صغيرة على كل أسورة — قطعة نهارية بروح مسائية.",
+      descriptionRu:
+        "Оливковая атласная колонна со спокойным разрезом и камнем на манжетах.",
+    },
+  };
 
   for (const item of catalog) {
     const category = await prisma.category.findUniqueOrThrow({ where: { slug: item.category } });
+    const locales = productLocales[item.slug];
+    const existingProduct = await prisma.product.findUnique({ where: { slug: item.slug } });
     const product = await prisma.product.upsert({
       where: { slug: item.slug },
       update: {
@@ -247,6 +346,14 @@ async function main() {
         basePriceFils: item.price,
         compareAtFils: item.compare ?? null,
         quoteRequired: true,
+        ...(locales
+          ? {
+              nameAr: existingProduct?.nameAr || locales.nameAr,
+              nameRu: existingProduct?.nameRu || locales.nameRu,
+              descriptionAr: existingProduct?.descriptionAr || locales.descriptionAr,
+              descriptionRu: existingProduct?.descriptionRu || locales.descriptionRu,
+            }
+          : {}),
       },
       create: {
         slug: item.slug,
@@ -261,6 +368,14 @@ async function main() {
         isBestseller: item.bestseller,
         isNew: item.isNew,
         isPlaceholder: true,
+        ...(locales
+          ? {
+              nameAr: locales.nameAr,
+              nameRu: locales.nameRu,
+              descriptionAr: locales.descriptionAr,
+              descriptionRu: locales.descriptionRu,
+            }
+          : {}),
       },
     });
     await prisma.productCategory.upsert({
@@ -318,18 +433,71 @@ async function main() {
   }
 
   for (const [slug, title, body] of policies) {
-    await prisma.cmsPage.upsert({
+    const locales = starterPolicyLocales[slug];
+    const existing = await prisma.cmsPage.findUnique({ where: { slug } });
+    if (!existing) {
+      await prisma.cmsPage.create({
+        data: {
+          slug,
+          title,
+          body,
+          status: "PUBLISHED",
+          ...(locales
+            ? {
+                titleAr: locales.titleAr,
+                bodyAr: locales.bodyAr,
+                titleRu: locales.titleRu,
+                bodyRu: locales.bodyRu,
+              }
+            : {}),
+        },
+      });
+      continue;
+    }
+    await prisma.cmsPage.update({
       where: { slug },
-      update: { title, body, status: "PUBLISHED" },
-      create: { slug, title, body, status: "PUBLISHED" },
+      data: {
+        title,
+        body,
+        status: "PUBLISHED",
+        ...(locales
+          ? {
+              titleAr: existing.titleAr || locales.titleAr,
+              bodyAr: existing.bodyAr || locales.bodyAr,
+              titleRu: existing.titleRu || locales.titleRu,
+              bodyRu: existing.bodyRu || locales.bodyRu,
+            }
+          : {}),
+      },
     });
   }
 
-  await prisma.announcement.upsert({
+  const boutiqueNotice = await prisma.announcement.findUnique({
     where: { id: "boutique-hours" },
-    update: {},
-    create: { id: "boutique-hours", message: "The boutique is open daily, 10:00 AM – 10:00 PM", isActive: true },
   });
+  if (!boutiqueNotice) {
+    await prisma.announcement.create({
+      data: {
+        id: "boutique-hours",
+        message: "The boutique is open daily, 10:00 AM – 10:00 PM",
+        messageAr: "البوتيك مفتوح يومياً من ١٠:٠٠ صباحاً إلى ١٠:٠٠ مساءً",
+        messageRu: "Бутик открыт ежедневно с 10:00 до 22:00",
+        isActive: true,
+      },
+    });
+  } else {
+    await prisma.announcement.update({
+      where: { id: "boutique-hours" },
+      data: {
+        messageAr:
+          boutiqueNotice.messageAr ||
+          "البوتيك مفتوح يومياً من ١٠:٠٠ صباحاً إلى ١٠:٠٠ مساءً",
+        messageRu:
+          boutiqueNotice.messageRu ||
+          "Бутик открыт ежедневно с 10:00 до 22:00",
+      },
+    });
+  }
 
   await prisma.storeSetting.upsert({
     where: { key: "vat" },
@@ -1176,6 +1344,34 @@ async function main() {
       isActive: true,
     },
   });
+
+  for (const [key, locales] of Object.entries(starterCopyLocales)) {
+    const existing = await prisma.storeSetting.findUnique({ where: { key } });
+    if (!existing) continue;
+    const current =
+      existing.value &&
+      typeof existing.value === "object" &&
+      !Array.isArray(existing.value)
+        ? (existing.value as Record<string, unknown>)
+        : {};
+    const line =
+      typeof current.line === "string" && current.line.trim()
+        ? current.line
+        : undefined;
+    if (!line) continue;
+    const lineAr =
+      typeof current.lineAr === "string" && current.lineAr.trim()
+        ? current.lineAr
+        : locales.lineAr;
+    const lineRu =
+      typeof current.lineRu === "string" && current.lineRu.trim()
+        ? current.lineRu
+        : locales.lineRu;
+    await prisma.storeSetting.update({
+      where: { key },
+      data: { value: { ...current, line, lineAr, lineRu } },
+    });
+  }
 
   console.log(`Seeded catalog and staff account ${adminEmail}`);
 }

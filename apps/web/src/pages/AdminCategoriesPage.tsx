@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ImageUploadField } from "@/components/ImageUploadField";
+import { TrilingualFields } from "@/components/TrilingualFields";
 import { collections } from "@/data/catalog";
 import { useSeo } from "@/lib/seo";
 import { AdminChrome } from "@/pages/AdminPage";
@@ -8,11 +9,24 @@ import { staffFetch, useStaffSession } from "@/store/useStaffSession";
 type DeskCollection = {
   id: string;
   name: string;
+  nameAr?: string;
+  nameRu?: string;
   slug: string;
   description: string;
+  descriptionAr?: string;
+  descriptionRu?: string;
   imageUrl: string | null;
   isPublished: boolean;
   pieces: number;
+};
+
+type DraftFields = {
+  name: string;
+  nameAr: string;
+  nameRu: string;
+  description: string;
+  descriptionAr: string;
+  descriptionRu: string;
 };
 
 const collectionImage = new Map<string, string>(
@@ -22,32 +36,57 @@ const collectionImage = new Map<string, string>(
 export function AdminCategoriesPage() {
   const user = useStaffSession((state) => state.user);
   const [categories, setCategories] = useState<DeskCollection[]>([]);
-  const [names, setNames] = useState<Record<string, string>>({});
-  const [lines, setLines] = useState<Record<string, string>>({});
+  const [fields, setFields] = useState<Record<string, DraftFields>>({});
   const [newName, setNewName] = useState("");
+  const [newNameAr, setNewNameAr] = useState("");
+  const [newNameRu, setNewNameRu] = useState("");
   const [newLine, setNewLine] = useState("");
+  const [newLineAr, setNewLineAr] = useState("");
+  const [newLineRu, setNewLineRu] = useState("");
   const [newSlug, setNewSlug] = useState("");
   const [creating, setCreating] = useState(false);
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState("");
   useSeo("Collections — PERIS");
 
+  function patchField(id: string, patch: Partial<DraftFields>) {
+    setFields((current) => ({
+      ...current,
+      [id]: { ...current[id], ...patch },
+    }));
+  }
+
+  function rememberCategory(category: DeskCollection) {
+    setFields((current) => ({
+      ...current,
+      [category.id]: {
+        name: category.name,
+        nameAr: category.nameAr || "",
+        nameRu: category.nameRu || "",
+        description: category.description,
+        descriptionAr: category.descriptionAr || "",
+        descriptionRu: category.descriptionRu || "",
+      },
+    }));
+  }
+
   useEffect(() => {
     if (!user) return;
     void staffFetch<{ categories: DeskCollection[] }>("/api/v1/admin/categories")
       .then((body) => {
         setCategories(body.categories);
-        setNames((current) => {
+        setFields((current) => {
           const next = { ...current };
           for (const category of body.categories) {
-            if (next[category.id] === undefined) next[category.id] = category.name;
-          }
-          return next;
-        });
-        setLines((current) => {
-          const next = { ...current };
-          for (const category of body.categories) {
-            if (next[category.id] === undefined) next[category.id] = category.description;
+            if (next[category.id]) continue;
+            next[category.id] = {
+              name: category.name,
+              nameAr: category.nameAr || "",
+              nameRu: category.nameRu || "",
+              description: category.description,
+              descriptionAr: category.descriptionAr || "",
+              descriptionRu: category.descriptionRu || "",
+            };
           }
           return next;
         });
@@ -91,19 +130,23 @@ export function AdminCategoriesPage() {
               method: "POST",
               body: JSON.stringify({
                 name: newName.trim(),
+                nameAr: newNameAr.trim(),
+                nameRu: newNameRu.trim(),
                 description: newLine.trim(),
+                descriptionAr: newLineAr.trim(),
+                descriptionRu: newLineRu.trim(),
                 slug: newSlug.trim() || undefined,
               }),
             })
               .then((body) => {
                 setCategories((current) => [...current, body.category]);
-                setNames((current) => ({ ...current, [body.category.id]: body.category.name }));
-                setLines((current) => ({
-                  ...current,
-                  [body.category.id]: body.category.description,
-                }));
+                rememberCategory(body.category);
                 setNewName("");
+                setNewNameAr("");
+                setNewNameRu("");
                 setNewLine("");
+                setNewLineAr("");
+                setNewLineRu("");
                 setNewSlug("");
                 setNote(`${body.category.name} is on the desk.`);
               })
@@ -117,6 +160,21 @@ export function AdminCategoriesPage() {
             <label className="field">
               <span>Name</span>
               <input value={newName} onChange={(event) => setNewName(event.target.value)} required />
+            </label>
+            <label className="field">
+              <span>Arabic name</span>
+              <input
+                dir="rtl"
+                value={newNameAr}
+                onChange={(event) => setNewNameAr(event.target.value)}
+              />
+            </label>
+            <label className="field">
+              <span>Russian name</span>
+              <input
+                value={newNameRu}
+                onChange={(event) => setNewNameRu(event.target.value)}
+              />
             </label>
             <label className="field">
               <span>Slug</span>
@@ -133,6 +191,23 @@ export function AdminCategoriesPage() {
                 value={newLine}
                 onChange={(event) => setNewLine(event.target.value)}
                 required
+              />
+            </label>
+            <label className="field field-span">
+              <span>Arabic description</span>
+              <textarea
+                dir="rtl"
+                rows={3}
+                value={newLineAr}
+                onChange={(event) => setNewLineAr(event.target.value)}
+              />
+            </label>
+            <label className="field field-span">
+              <span>Russian description</span>
+              <textarea
+                rows={3}
+                value={newLineRu}
+                onChange={(event) => setNewLineRu(event.target.value)}
               />
             </label>
           </div>
@@ -155,25 +230,36 @@ export function AdminCategoriesPage() {
               <td colSpan={3}>No collections are on the desk.</td>
             </tr>
           ) : (
-            categories.map((category) => (
+            categories.map((category) => {
+              const draft = fields[category.id] ?? {
+                name: category.name,
+                nameAr: category.nameAr || "",
+                nameRu: category.nameRu || "",
+                description: category.description,
+                descriptionAr: category.descriptionAr || "",
+                descriptionRu: category.descriptionRu || "",
+              };
+              return (
               <tr key={category.id}>
                 <td>
                   <strong>{category.name}</strong>
-                  <label className="field">
-                    <span>Name</span>
-                    <input
-                      aria-label={`Name for ${category.slug}`}
-                      value={names[category.id] ?? category.name}
-                      onChange={(event) => setNames((current) => ({ ...current, [category.id]: event.target.value }))}
-                    />
-                  </label>
+                  <TrilingualFields
+                    label="Name"
+                    rows={2}
+                    english={draft.name}
+                    arabic={draft.nameAr}
+                    russian={draft.nameRu}
+                    onEnglish={(value) => patchField(category.id, { name: value })}
+                    onArabic={(value) => patchField(category.id, { nameAr: value })}
+                    onRussian={(value) => patchField(category.id, { nameRu: value })}
+                  />
                   <button
                     type="button"
                     className="btn btn-line"
                     aria-label={`Save the name for ${category.slug}`}
                     disabled={saving === `${category.id}:name`}
                     onClick={() => {
-                      const name = (names[category.id] ?? category.name).trim();
+                      const name = draft.name.trim();
                       if (name.length < 2) {
                         setNote("Write the collection name.");
                         return;
@@ -182,11 +268,19 @@ export function AdminCategoriesPage() {
                       setNote("");
                       void staffFetch<{ category: DeskCollection }>(`/api/v1/admin/categories/${encodeURIComponent(category.id)}/name`, {
                         method: "POST",
-                        body: JSON.stringify({ name }),
+                        body: JSON.stringify({
+                          name,
+                          nameAr: draft.nameAr.trim(),
+                          nameRu: draft.nameRu.trim(),
+                        }),
                       })
                         .then((body) => {
                           setCategories((current) => current.map((item) => (item.id === body.category.id ? body.category : item)));
-                          setNames((current) => ({ ...current, [body.category.id]: body.category.name }));
+                          patchField(body.category.id, {
+                            name: body.category.name,
+                            nameAr: body.category.nameAr || "",
+                            nameRu: body.category.nameRu || "",
+                          });
                         })
                         .catch((error: unknown) => setNote(error instanceof Error ? error.message : "The name was not saved."))
                         .finally(() => setSaving(""));
@@ -194,21 +288,23 @@ export function AdminCategoriesPage() {
                   >
                     Save name
                   </button>
-                  <label className="field">
-                    <span>Description</span>
-                    <textarea
-                      aria-label={`Description for ${category.name}`}
-                      value={lines[category.id] ?? category.description}
-                      onChange={(event) => setLines((current) => ({ ...current, [category.id]: event.target.value }))}
-                    />
-                  </label>
+                  <TrilingualFields
+                    label="Description"
+                    rows={3}
+                    english={draft.description}
+                    arabic={draft.descriptionAr}
+                    russian={draft.descriptionRu}
+                    onEnglish={(value) => patchField(category.id, { description: value })}
+                    onArabic={(value) => patchField(category.id, { descriptionAr: value })}
+                    onRussian={(value) => patchField(category.id, { descriptionRu: value })}
+                  />
                   <button
                     type="button"
                     className="btn btn-line"
                     aria-label={`Save the description for ${category.name}`}
                     disabled={saving === `${category.id}:line`}
                     onClick={() => {
-                      const description = (lines[category.id] ?? category.description).trim();
+                      const description = draft.description.trim();
                       if (description.length < 8) {
                         setNote("Write the description in a full sentence.");
                         return;
@@ -217,11 +313,19 @@ export function AdminCategoriesPage() {
                       setNote("");
                       void staffFetch<{ category: DeskCollection }>(`/api/v1/admin/categories/${encodeURIComponent(category.id)}/description`, {
                         method: "POST",
-                        body: JSON.stringify({ description }),
+                        body: JSON.stringify({
+                          description,
+                          descriptionAr: draft.descriptionAr.trim(),
+                          descriptionRu: draft.descriptionRu.trim(),
+                        }),
                       })
                         .then((body) => {
                           setCategories((current) => current.map((item) => (item.id === body.category.id ? body.category : item)));
-                          setLines((current) => ({ ...current, [body.category.id]: body.category.description }));
+                          patchField(body.category.id, {
+                            description: body.category.description,
+                            descriptionAr: body.category.descriptionAr || "",
+                            descriptionRu: body.category.descriptionRu || "",
+                          });
                         })
                         .catch((error: unknown) => setNote(error instanceof Error ? error.message : "The description was not saved."))
                         .finally(() => setSaving(""));
@@ -276,7 +380,8 @@ export function AdminCategoriesPage() {
                   </button>
                 </td>
               </tr>
-            ))
+              );
+            })
           )}
         </tbody>
       </table>

@@ -17,6 +17,7 @@ import { useHours } from "@/hooks/useHours";
 import { useInstagram } from "@/hooks/useInstagram";
 import { useMaps } from "@/hooks/useMaps";
 import { usePhone } from "@/hooks/usePhone";
+import { useT } from "@/lib/locale";
 import { subscribeToNotes } from "@/lib/newsletter";
 
 export function Footer({
@@ -24,6 +25,7 @@ export function Footer({
 }: {
   footerLogo?: string;
 }) {
+  const t = useT();
   const hours = useHours();
   const address = useAddress();
   const phone = usePhone();
@@ -61,7 +63,7 @@ export function Footer({
         setError(
           reason instanceof Error
             ? reason.message
-            : "The address was not saved.",
+            : t("footer.saveFailed"),
         );
       });
   }
@@ -77,25 +79,25 @@ export function Footer({
         <div>
           <p className="eyebrow">{footerQuickLinks}</p>
           <div className="footer-links">
-            <Link to="/shop">Shop</Link>
-            <Link to="/new-arrivals">New arrivals</Link>
-            <Link to="/collections">Collections</Link>
-            <Link to="/bespoke">Bespoke tailoring</Link>
-            <Link to="/about">About PERIS</Link>
-            <Link to="/contact">Contact</Link>
+            <Link to="/shop">{t("footer.shop")}</Link>
+            <Link to="/new-arrivals">{t("footer.newArrivals")}</Link>
+            <Link to="/collections">{t("footer.collections")}</Link>
+            <Link to="/bespoke">{t("footer.bespoke")}</Link>
+            <Link to="/about">{t("footer.about")}</Link>
+            <Link to="/contact">{t("footer.contact")}</Link>
           </div>
         </div>
         <div>
           <p className="eyebrow">{footerSupport}</p>
           <div className="footer-links">
-            <Link to="/faq">FAQ</Link>
-            <Link to="/size-guide">Size guide</Link>
-            <Link to="/policies/shipping">Shipping policy</Link>
-            <Link to="/policies/returns">Returns and exchange</Link>
-            <Link to="/policies/privacy">Privacy policy</Link>
-            <Link to="/policies/terms">Terms and conditions</Link>
-            <Link to="/policies/payment">Payment information</Link>
-            <Link to="/track-order">Track an order</Link>
+            <Link to="/faq">{t("footer.faq")}</Link>
+            <Link to="/size-guide">{t("footer.sizeGuide")}</Link>
+            <Link to="/policies/shipping">{t("footer.shipping")}</Link>
+            <Link to="/policies/returns">{t("footer.returns")}</Link>
+            <Link to="/policies/privacy">{t("footer.privacy")}</Link>
+            <Link to="/policies/terms">{t("footer.terms")}</Link>
+            <Link to="/policies/payment">{t("footer.payment")}</Link>
+            <Link to="/track-order">{t("footer.track")}</Link>
           </div>
         </div>
         <div>
@@ -119,15 +121,15 @@ export function Footer({
             </a>
             <a className="social-icon-link" href={instagram} target="_blank" rel="noreferrer">
               <IconInstagram size={16} />
-              Instagram
+              {t("footer.instagram")}
             </a>
             <a className="social-icon-link" href={facebook} target="_blank" rel="noreferrer">
               <IconFacebook size={16} />
-              Facebook
+              {t("footer.facebook")}
             </a>
             <a className="social-icon-link" href={maps} target="_blank" rel="noreferrer">
               <IconGoogleMaps size={16} />
-              Google Maps
+              {t("footer.maps")}
             </a>
           </div>
           <form
@@ -164,7 +166,7 @@ export function Footer({
       <div className="wrap footer-logo-row">
         <img
           src={footerLogo}
-          alt="Lamasat Jawhareya Ladies Tailoring"
+          alt={t("footer.logoAlt")}
           className="footer-logo"
         />
       </div>
@@ -187,7 +189,7 @@ export function Footer({
                 d="M13.1 10.6c0-2.2 1.8-3.2 1.9-3.3-1-1.5-2.6-1.7-3.2-1.7-1.3-.1-2.6.8-3.3.8-.7 0-1.7-.8-2.8-.7-1.4.1-2.7.8-3.4 2.1-1.5 2.6-.4 6.4 1 8.5.7 1 1.5 2.1 2.6 2.1 1 0 1.4-.7 2.7-.7s1.6.7 2.8.7 1.8-1 2.5-2c.8-1.2 1.1-2.3 1.1-2.4 0 0-2.1-.8-2.1-3.4zM11 4.3c.6-.7.9-1.7.8-2.7-.8.1-1.8.6-2.4 1.3-.5.6-1 1.6-.9 2.5.9.1 1.8-.4 2.5-1.1z"
               />
             </svg>
-            Pay
+            {t("footer.applePay")}
           </span>
           <span className="pay-mark">
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
@@ -196,17 +198,17 @@ export function Footer({
               <path fill="#FBBC05" d="M5.3 14.4A7.2 7.2 0 0 1 4.9 12c0-.8.1-1.6.4-2.4V6.6H1.3A12 12 0 0 0 0 12c0 1.9.5 3.8 1.3 5.4l4-3z" />
               <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.1 15.2 0 12 0 7.4 0 3.3 2.6 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z" />
             </svg>
-            Pay
+            {t("footer.googlePay")}
           </span>
           <span className="pay-mark">
             <svg width="22" height="15" viewBox="0 0 24 16" aria-hidden="true">
               <rect x="1" y="1" width="22" height="14" rx="2" fill="none" stroke="currentColor" strokeWidth="1.3" />
               <circle cx="12" cy="8" r="3" fill="none" stroke="currentColor" strokeWidth="1.3" />
             </svg>
-            Cash on delivery
+            {t("footer.cod")}
           </span>
         </div>
-        <span>© PERIS. A house of Lamasat Jawhareya, Dubai.</span>
+        <span>{t("footer.copyright", { year: new Date().getFullYear() })}</span>
       </div>
     </footer>
   );

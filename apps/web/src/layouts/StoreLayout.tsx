@@ -8,6 +8,7 @@ import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { QuickView } from "@/components/QuickView";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
+import { useT } from "@/lib/locale";
 
 type StorefrontSettings = {
   name: string;
@@ -36,6 +37,7 @@ const defaultStorefrontSettings: StorefrontSettings = {
 };
 
 export function StoreLayout() {
+  const t = useT();
   const location = useLocation();
   const [quickView, setQuickView] = useState<Product | null>(null);
   const [settings, setSettings] = useState(defaultStorefrontSettings);
@@ -90,7 +92,7 @@ export function StoreLayout() {
   return (
     <>
       <a className="skip" href="#content">
-        Skip to content
+        {t("layout.skip")}
       </a>
       {notices.map((notice) => (
         <p className="announce" key={notice.id}>

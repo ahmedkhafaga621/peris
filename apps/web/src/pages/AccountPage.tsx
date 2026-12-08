@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -6,23 +6,37 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ABAYA_LENGTHS, formatAed } from "@peris/shared";
 import { useAccountEyebrow } from "@/hooks/useAccountEyebrow";
 import { useSeo } from "@/lib/seo";
+import { useT } from "@/lib/locale";
 import { registerAccount, signIn, signOut, useSession } from "@/store/useSession";
 
-const signInSchema = z.object({
-  email: z.string().email("Enter a valid email"),
-  password: z.string().min(8, "Use at least 8 characters"),
-});
+type TranslateFn = (key: string, vars?: Record<string, string | number>) => string;
 
-const registerSchema = signInSchema.extend({
-  firstName: z.string().min(1, "Enter a first name"),
-  lastName: z.string().min(1, "Enter a last name"),
-});
+function createSignInSchema(t: TranslateFn) {
+  return z.object({
+    email: z.string().email(t("account.validation.email")),
+    password: z.string().min(8, t("account.validation.password")),
+  });
+}
+
+function createRegisterSchema(t: TranslateFn) {
+  return createSignInSchema(t).extend({
+    firstName: z.string().min(1, t("account.validation.firstName")),
+    lastName: z.string().min(1, t("account.validation.lastName")),
+  });
+}
 
 export function AccountPage({ mode = "sign-in" }: { mode?: "sign-in" | "register" }) {
+  const t = useT();
   const accountEyebrow = useAccountEyebrow();
   const user = useSession((state) => state.user);
   const ready = useSession((state) => state.ready);
-  useSeo(user ? "Account — PERIS" : mode === "register" ? "Create an account — PERIS" : "Sign in — PERIS");
+  useSeo(
+    user
+      ? t("account.seo")
+      : mode === "register"
+        ? t("account.seoRegister")
+        : t("account.seoSignIn"),
+  );
 
   if (!ready) {
     return (
@@ -30,7 +44,7 @@ export function AccountPage({ mode = "sign-in" }: { mode?: "sign-in" | "register
         <header className="account-hero">
           <div className="page-intro">
             <p className="eyebrow">{accountEyebrow}</p>
-            <h1>Opening your account</h1>
+            <h1>{t("account.loading")}</h1>
           </div>
         </header>
       </div>
@@ -43,6 +57,7 @@ export function AccountPage({ mode = "sign-in" }: { mode?: "sign-in" | "register
 }
 
 function SignedIn() {
+  const t = useT();
   const accountEyebrow = useAccountEyebrow();
   const user = useSession((state) => state.user);
   const token = useSession((state) => state.accessToken);
@@ -75,10 +90,10 @@ function SignedIn() {
           onClick={() => {
             void signOut()
               .then(() => navigate("/account/login"))
-              .catch(() => setNote("Sign-out did not finish. Try again."));
+              .catch(() => setNote(t("account.signOutFailed")));
           }}
         >
-          Sign out
+          {t("account.signOut")}
         </button>
       </header>
       <p className="notice">
@@ -88,9 +103,9 @@ function SignedIn() {
 
       <section className="account-section">
         <div className="account-section-head">
-          <h2>Orders</h2>
+          <h2>{t("account.orders")}</h2>
           <Link to="/shop" className="link-quiet">
-            Continue shopping
+            {t("account.continueShopping")}
           </Link>
         </div>
         {orders.length > 0 ? (
@@ -111,7 +126,7 @@ function SignedIn() {
             ))}
           </ul>
         ) : (
-          <p className="notice">No orders on this account yet.</p>
+          <p className="notice">{t("account.emptyOrders")}</p>
         )}
       </section>
 
@@ -123,6 +138,7 @@ function SignedIn() {
 }
 
 function AtelierRequests({ token, onOrder }: { token: string | null; onOrder: () => void }) {
+  const t = useT();
   const [rows, setRows] = useState<AtelierRequest[]>([]);
   const [note, setNote] = useState("");
   const [pending, setPending] = useState("");
@@ -138,32 +154,30 @@ function AtelierRequests({ token, onOrder }: { token: string | null; onOrder: ()
   return (
     <section className="account-section">
       <div className="account-section-head">
-        <h2>Atelier</h2>
+        <h2>{t("account.atelier")}</h2>
         <Link to="/bespoke" className="link-quiet">
-          Commission a piece
+          {t("account.atelierCta")}
         </Link>
       </div>
-      <p className="notice">
-        An accepted quote can be placed as cash on delivery to your saved Dubai address. The piece price is the quote.
-        Delivery uses the Dubai rate already configured. Payment stays unpaid until collection is recorded. A declined
-        quote is not placed as an order. A request sent with this email is kept on the account.
-      </p>
+      <p className="notice">{t("account.atelierNotice")}</p>
       {rows.length === 0 ? (
-        <p className="notice">No bespoke requests on this account yet.</p>
+        <p className="notice">{t("account.atelierEmpty")}</p>
       ) : (
         <ul className="account-list">
           {rows.map((row) => (
             <li className="account-row" key={row.number}>
               <p>
                 {row.number} — {row.design}, {row.color}, {row.statusLabel}.
-                {row.quote ? ` ${formatAed(row.quote.amountFils)}. ${row.quote.message}` : " A price is not quoted yet."}
+                {row.quote
+                  ? ` ${formatAed(row.quote.amountFils)}. ${row.quote.message}`
+                  : ` ${t("account.quotePending")}`}
               </p>
               <div className="account-row-actions">
                 {row.canAccept && token ? (
                   <button
                     type="button"
                     className="btn btn-fill"
-                    aria-label={`Accept quote ${row.number}`}
+                    aria-label={`${t("account.acceptQuote")} ${row.number}`}
                     disabled={pending === row.number}
                     onClick={() => {
                       setPending(row.number);
@@ -174,23 +188,32 @@ function AtelierRequests({ token, onOrder }: { token: string | null; onOrder: ()
                       })
                         .then(async (response) => {
                           const body = (await response.json().catch(() => ({}))) as { error?: string };
-                          if (!response.ok) throw new Error(body.error ?? "The quote was not accepted.");
+                          if (!response.ok)
+                            throw new Error(
+                              body.error ?? t("account.quoteAcceptFail"),
+                            );
                           return fetch("/api/v1/account/bespoke", { headers: { Authorization: `Bearer ${token}` } });
                         })
                         .then((response) => response.json())
                         .then((body: { requests?: AtelierRequest[] }) => setRows(body.requests ?? []))
-                        .catch((error: unknown) => setNote(error instanceof Error ? error.message : "The quote was not accepted."))
+                        .catch((error: unknown) =>
+                          setNote(
+                            error instanceof Error
+                              ? error.message
+                              : t("account.quoteAcceptFail"),
+                          ),
+                        )
                         .finally(() => setPending(""));
                     }}
                   >
-                    Accept quote
+                    {t("account.acceptQuote")}
                   </button>
                 ) : null}
                 {row.canDecline && token ? (
                   <button
                     type="button"
                     className="btn btn-line"
-                    aria-label={`Decline quote ${row.number}`}
+                    aria-label={`${t("account.declineQuote")} ${row.number}`}
                     disabled={pending === row.number}
                     onClick={() => {
                       setPending(row.number);
@@ -201,16 +224,25 @@ function AtelierRequests({ token, onOrder }: { token: string | null; onOrder: ()
                       })
                         .then(async (response) => {
                           const body = (await response.json().catch(() => ({}))) as { error?: string };
-                          if (!response.ok) throw new Error(body.error ?? "The quote was not declined.");
+                          if (!response.ok)
+                            throw new Error(
+                              body.error ?? t("account.quoteDeclineFail"),
+                            );
                           return fetch("/api/v1/account/bespoke", { headers: { Authorization: `Bearer ${token}` } });
                         })
                         .then((response) => response.json())
                         .then((body: { requests?: AtelierRequest[] }) => setRows(body.requests ?? []))
-                        .catch((error: unknown) => setNote(error instanceof Error ? error.message : "The quote was not declined."))
+                        .catch((error: unknown) =>
+                          setNote(
+                            error instanceof Error
+                              ? error.message
+                              : t("account.quoteDeclineFail"),
+                          ),
+                        )
                         .finally(() => setPending(""));
                     }}
                   >
-                    Decline quote
+                    {t("account.declineQuote")}
                   </button>
                 ) : null}
                 {row.canConvert && token ? (
@@ -228,17 +260,26 @@ function AtelierRequests({ token, onOrder }: { token: string | null; onOrder: ()
                       })
                         .then(async (response) => {
                           const body = (await response.json().catch(() => ({}))) as { error?: string };
-                          if (!response.ok) throw new Error(body.error ?? "The order was not placed.");
+                          if (!response.ok)
+                            throw new Error(
+                              body.error ?? t("account.orderPlaceFail"),
+                            );
                           onOrder();
                           return fetch("/api/v1/account/bespoke", { headers: { Authorization: `Bearer ${token}` } });
                         })
                         .then((response) => response.json())
                         .then((body: { requests?: AtelierRequest[] }) => setRows(body.requests ?? []))
-                        .catch((error: unknown) => setNote(error instanceof Error ? error.message : "The order was not placed."))
+                        .catch((error: unknown) =>
+                          setNote(
+                            error instanceof Error
+                              ? error.message
+                              : t("account.orderPlaceFail"),
+                          ),
+                        )
                         .finally(() => setPending(""));
                     }}
                   >
-                    Place cash order
+                    {t("account.placeCash")}
                   </button>
                 ) : null}
               </div>
@@ -263,6 +304,7 @@ type AtelierRequest = {
 };
 
 function MeasurementBook({ token }: { token: string | null }) {
+  const t = useT();
   const [rows, setRows] = useState<SavedMeasurement[]>([]);
   const [lengths, setLengths] = useState<number[] | null>(null);
   const [note, setNote] = useState("");
@@ -285,10 +327,12 @@ function MeasurementBook({ token }: { token: string | null }) {
   return (
     <section className="account-section">
       <div className="account-section-head">
-        <h2>Measurements</h2>
+        <h2>{t("account.measurements")}</h2>
       </div>
-      <p className="notice">Kept on this account. Send a bespoke request from the atelier page. A price is not quoted yet.</p>
-      {rows.length === 0 ? <p className="notice">No saved measurements yet.</p> : null}
+      <p className="notice">{t("account.measurementsNotice")}</p>
+      {rows.length === 0 ? (
+        <p className="notice">{t("account.measurementsEmpty")}</p>
+      ) : null}
       <ul className="account-list">
         {rows.map((row) => (
           <li className="account-row" key={row.id}>
@@ -306,11 +350,18 @@ function MeasurementBook({ token }: { token: string | null }) {
                     headers: { Authorization: `Bearer ${token}` },
                   })
                     .then((response) => {
-                      if (!response.ok) throw new Error("The measurement was not removed.");
+                      if (!response.ok)
+                        throw new Error(t("account.measurementRemovedFail"));
                       return loadMeasurements(token);
                     })
                     .then(setRows)
-                    .catch((error: unknown) => setNote(error instanceof Error ? error.message : "The measurement was not removed."));
+                    .catch((error: unknown) =>
+                      setNote(
+                        error instanceof Error
+                          ? error.message
+                          : t("account.measurementRemovedFail"),
+                      ),
+                    );
                 }}
               >
                 Remove
@@ -328,7 +379,7 @@ function MeasurementBook({ token }: { token: string | null }) {
           const data = new FormData(form);
           const body = measurementBody(data);
           if (!body) {
-            setNote("Add a name and at least one measurement.");
+            setNote(t("account.measurementNeed"));
             return;
           }
           setPending(true);
@@ -340,12 +391,21 @@ function MeasurementBook({ token }: { token: string | null }) {
           })
             .then(async (response) => {
               const payload = (await response.json().catch(() => ({}))) as { error?: string };
-              if (!response.ok) throw new Error(payload.error ?? "The measurement was not saved.");
+              if (!response.ok)
+                throw new Error(
+                  payload.error ?? t("account.measurementSaveFail"),
+                );
               form.reset();
               return loadMeasurements(token);
             })
             .then(setRows)
-            .catch((error: unknown) => setNote(error instanceof Error ? error.message : "The measurement was not saved."))
+            .catch((error: unknown) =>
+              setNote(
+                error instanceof Error
+                  ? error.message
+                  : t("account.measurementSaveFail"),
+              ),
+            )
             .finally(() => setPending(false));
         }}
       >
@@ -354,30 +414,30 @@ function MeasurementBook({ token }: { token: string | null }) {
           <input name="label" />
         </label>
         <label className="field">
-          <span>Height, cm</span>
+          <span>{t("account.height")}</span>
           <input name="heightCm" inputMode="decimal" />
         </label>
         <label className="field">
-          <span>Shoulder, cm</span>
+          <span>{t("account.shoulder")}</span>
           <input name="shoulderCm" inputMode="decimal" />
         </label>
         <label className="field">
-          <span>Sleeve, cm</span>
+          <span>{t("account.sleeve")}</span>
           <input name="sleeveCm" inputMode="decimal" />
         </label>
         <label className="field">
-          <span>Chest, cm</span>
+          <span>{t("account.chest")}</span>
           <input name="chestCm" inputMode="decimal" />
         </label>
         <label className="field">
-          <span>Waist, cm</span>
+          <span>{t("account.waist")}</span>
           <input name="waistCm" inputMode="decimal" />
         </label>
         <label className="field">
-          <span>Abaya length</span>
+          <span>{t("account.abayaLength")}</span>
           {lengths ? (
-            <select name="abayaLengthIn" aria-label="Saved length" defaultValue="">
-              <option value="">Not set</option>
+            <select name="abayaLengthIn" aria-label={t("account.savedLength")} defaultValue="">
+              <option value="">{t("account.notSet")}</option>
               {lengths.map((length) => (
                 <option key={length} value={length}>
                   {length} in
@@ -385,16 +445,16 @@ function MeasurementBook({ token }: { token: string | null }) {
               ))}
             </select>
           ) : (
-            <p>Opening the lengths.</p>
+            <p>{t("account.openingLengths")}</p>
           )}
         </label>
         <label className="field">
-          <span>Notes</span>
+          <span>{t("account.notes")}</span>
           <input name="notes" />
         </label>
         {note ? <p className="notice">{note}</p> : null}
         <button type="submit" className="btn btn-fill" style={{ justifySelf: "start" }} disabled={pending}>
-          Save measurements
+          {t("account.save")}
         </button>
       </form>
     </section>
@@ -455,6 +515,7 @@ function loadMeasurements(token: string) {
 }
 
 function AddressBook({ token }: { token: string | null }) {
+  const t = useT();
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [note, setNote] = useState("");
   const [pending, setPending] = useState(false);
@@ -467,10 +528,12 @@ function AddressBook({ token }: { token: string | null }) {
   return (
     <section className="account-section">
       <div className="account-section-head">
-        <h2>Addresses</h2>
+        <h2>{t("account.addresses")}</h2>
       </div>
-      <p className="notice">Cash on delivery is only saved for Dubai.</p>
-      {addresses.length === 0 ? <p className="notice">No saved address yet.</p> : null}
+      <p className="notice">{t("account.addressesNotice")}</p>
+      {addresses.length === 0 ? (
+        <p className="notice">{t("account.addressesEmpty")}</p>
+      ) : null}
       <ul className="account-list">
         {addresses.map((address) => (
           <li className="account-row" key={address.id}>
@@ -490,11 +553,18 @@ function AddressBook({ token }: { token: string | null }) {
                     headers: { Authorization: `Bearer ${token}` },
                   })
                     .then((response) => {
-                      if (!response.ok) throw new Error("The address was not removed.");
+                      if (!response.ok)
+                        throw new Error(t("account.addressRemovedFail"));
                       return loadAddresses(token);
                     })
                     .then(setAddresses)
-                    .catch((error: unknown) => setNote(error instanceof Error ? error.message : "The address was not removed."));
+                    .catch((error: unknown) =>
+                      setNote(
+                        error instanceof Error
+                          ? error.message
+                          : t("account.addressRemovedFail"),
+                      ),
+                    );
                 }}
               >
                 Remove
@@ -525,38 +595,45 @@ function AddressBook({ token }: { token: string | null }) {
           })
             .then(async (response) => {
               const body = (await response.json().catch(() => ({}))) as { error?: string };
-              if (!response.ok) throw new Error(body.error ?? "The address was not saved.");
+              if (!response.ok)
+                throw new Error(body.error ?? t("account.addressSaveFail"));
               form.reset();
               return loadAddresses(token);
             })
             .then(setAddresses)
-            .catch((error: unknown) => setNote(error instanceof Error ? error.message : "The address was not saved."))
+            .catch((error: unknown) =>
+              setNote(
+                error instanceof Error
+                  ? error.message
+                  : t("account.addressSaveFail"),
+              ),
+            )
             .finally(() => setPending(false));
         }}
       >
         <label className="field">
-          <span>Full name</span>
+          <span>{t("account.fullName")}</span>
           <input name="fullName" autoComplete="name" />
         </label>
         <label className="field">
-          <span>Phone</span>
+          <span>{t("account.phone")}</span>
           <input name="phone" autoComplete="tel" />
         </label>
         <label className="field">
-          <span>Street</span>
+          <span>{t("account.street")}</span>
           <input name="street" autoComplete="street-address" />
         </label>
         <label className="field">
-          <span>Building</span>
+          <span>{t("account.building")}</span>
           <input name="building" />
         </label>
         <label className="field">
-          <span>Apartment</span>
+          <span>{t("account.apartment")}</span>
           <input name="apartment" />
         </label>
         {note ? <p className="notice">{note}</p> : null}
         <button type="submit" className="btn btn-fill" style={{ justifySelf: "start" }} disabled={pending}>
-          Save address
+          {t("account.save")}
         </button>
       </form>
     </section>
@@ -579,8 +656,12 @@ function loadAddresses(token: string) {
 }
 
 function SignInForm() {
+  const t = useT();
   const accountEyebrow = useAccountEyebrow();
-  const form = useForm<z.infer<typeof signInSchema>>({ resolver: zodResolver(signInSchema) });
+  const signInSchema = useMemo(() => createSignInSchema(t), [t]);
+  const form = useForm<z.infer<typeof signInSchema>>({
+    resolver: zodResolver(signInSchema),
+  });
   const navigate = useNavigate();
   const [note, setNote] = useState("");
 
@@ -589,8 +670,8 @@ function SignInForm() {
       <header className="account-hero">
         <div className="page-intro">
           <p className="eyebrow">{accountEyebrow}</p>
-          <h1>Sign in</h1>
-          <p className="lede">Return to your orders, measurements, and atelier notes.</p>
+          <h1>{t("account.signIn")}</h1>
+          <p className="lede">{t("account.signInLede")}</p>
         </div>
       </header>
       <div className="account-auth-panel">
@@ -602,27 +683,32 @@ function SignInForm() {
               await signIn(values.email, values.password);
               navigate("/account");
             } catch (error) {
-              setNote(error instanceof Error ? error.message : "Sign in failed.");
+              setNote(
+                error instanceof Error
+                  ? error.message
+                  : t("account.signInFail"),
+              );
             }
           })}
         >
           <label className="field">
-            <span>Email</span>
+            <span>{t("account.email")}</span>
             <input type="email" autoComplete="email" {...form.register("email")} />
             {form.formState.errors.email ? <small className="field-error">{form.formState.errors.email.message}</small> : null}
           </label>
           <label className="field">
-            <span>Password</span>
+            <span>{t("account.password")}</span>
             <input type="password" autoComplete="current-password" {...form.register("password")} />
             {form.formState.errors.password ? <small className="field-error">{form.formState.errors.password.message}</small> : null}
           </label>
           {note ? <p className="notice">{note}</p> : null}
           <button type="submit" className="btn btn-fill" style={{ justifySelf: "start" }} disabled={form.formState.isSubmitting}>
-            Continue
+            {t("account.continue")}
           </button>
         </form>
         <p className="notice" style={{ marginTop: 18 }}>
-          New to the house? <Link to="/account/register">Create an account</Link>
+          {t("account.newToHouse")}{" "}
+          <Link to="/account/register">{t("account.register")}</Link>
         </p>
       </div>
     </div>
@@ -630,8 +716,12 @@ function SignInForm() {
 }
 
 function RegisterForm() {
+  const t = useT();
   const accountEyebrow = useAccountEyebrow();
-  const form = useForm<z.infer<typeof registerSchema>>({ resolver: zodResolver(registerSchema) });
+  const registerSchema = useMemo(() => createRegisterSchema(t), [t]);
+  const form = useForm<z.infer<typeof registerSchema>>({
+    resolver: zodResolver(registerSchema),
+  });
   const navigate = useNavigate();
   const [note, setNote] = useState("");
 
@@ -640,8 +730,8 @@ function RegisterForm() {
       <header className="account-hero">
         <div className="page-intro">
           <p className="eyebrow">{accountEyebrow}</p>
-          <h1>Create an account</h1>
-          <p className="lede">Keep addresses, measurements, and orders in one place.</p>
+          <h1>{t("account.register")}</h1>
+          <p className="lede">{t("account.registerLede")}</p>
         </div>
       </header>
       <div className="account-auth-panel">
@@ -653,37 +743,42 @@ function RegisterForm() {
             await registerAccount(values);
             navigate("/account");
           } catch (error) {
-            setNote(error instanceof Error ? error.message : "The account could not be created.");
+            setNote(
+              error instanceof Error
+                ? error.message
+                : t("account.registerFail"),
+            );
           }
         })}
       >
         <label className="field">
-          <span>First name</span>
+          <span>{t("account.firstName")}</span>
           <input autoComplete="given-name" {...form.register("firstName")} />
           {form.formState.errors.firstName ? <small className="field-error">{form.formState.errors.firstName.message}</small> : null}
         </label>
         <label className="field">
-          <span>Last name</span>
+          <span>{t("account.lastName")}</span>
           <input autoComplete="family-name" {...form.register("lastName")} />
           {form.formState.errors.lastName ? <small className="field-error">{form.formState.errors.lastName.message}</small> : null}
         </label>
         <label className="field">
-          <span>Email</span>
+          <span>{t("account.email")}</span>
           <input type="email" autoComplete="email" {...form.register("email")} />
           {form.formState.errors.email ? <small className="field-error">{form.formState.errors.email.message}</small> : null}
         </label>
         <label className="field">
-          <span>Password</span>
+          <span>{t("account.password")}</span>
           <input type="password" autoComplete="new-password" {...form.register("password")} />
           {form.formState.errors.password ? <small className="field-error">{form.formState.errors.password.message}</small> : null}
         </label>
         {note ? <p className="notice">{note}</p> : null}
         <button type="submit" className="btn btn-fill" style={{ justifySelf: "start" }} disabled={form.formState.isSubmitting}>
-          Create account
+          {t("account.register")}
         </button>
       </form>
       <p className="notice" style={{ marginTop: 18 }}>
-        Already registered? <Link to="/account/login">Sign in</Link>
+        {t("account.alreadyRegistered")}{" "}
+        <Link to="/account/login">{t("account.signIn")}</Link>
       </p>
       </div>
     </div>

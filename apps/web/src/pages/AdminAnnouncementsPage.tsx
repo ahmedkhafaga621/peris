@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { TrilingualFields } from "@/components/TrilingualFields";
 import {
   usableCraftsmanship,
   usableDetail,
@@ -102,13 +103,21 @@ import { staffFetch, useStaffSession } from "@/store/useStaffSession";
 type DeskNotice = {
   id: string;
   message: string;
+  messageAr?: string;
+  messageRu?: string;
   isActive: boolean;
+};
+
+type NoticeLines = {
+  message: string;
+  messageAr: string;
+  messageRu: string;
 };
 
 export function AdminAnnouncementsPage() {
   const user = useStaffSession((state) => state.user);
   const [notices, setNotices] = useState<DeskNotice[]>([]);
-  const [lines, setLines] = useState<Record<string, string>>({});
+  const [lines, setLines] = useState<Record<string, NoticeLines>>({});
   const [hours, setHours] = useState<string | null>(null);
   const [address, setAddress] = useState<string | null>(null);
   const [phone, setPhone] = useState<string | null>(null);
@@ -234,7 +243,13 @@ export function AdminAnnouncementsPage() {
         setLines((current) => {
           const next = { ...current };
           for (const item of body.announcements) {
-            if (next[item.id] === undefined) next[item.id] = item.message;
+            if (next[item.id] === undefined) {
+              next[item.id] = {
+                message: item.message,
+                messageAr: item.messageAr || "",
+                messageRu: item.messageRu || "",
+              };
+            }
           }
           return next;
         });
@@ -1276,31 +1291,47 @@ export function AdminAnnouncementsPage() {
               <td colSpan={2}>No notice is on the desk.</td>
             </tr>
           ) : (
-            notices.map((notice) => (
+            notices.map((notice) => {
+              const draft = lines[notice.id] ?? {
+                message: notice.message,
+                messageAr: notice.messageAr || "",
+                messageRu: notice.messageRu || "",
+              };
+              return (
               <tr key={notice.id}>
                 <td>
-                  <label className="field">
-                    <span>Line</span>
-                    <textarea
-                      aria-label="Notice line"
-                      value={lines[notice.id] ?? notice.message}
-                      onChange={(event) =>
-                        setLines((current) => ({
-                          ...current,
-                          [notice.id]: event.target.value,
-                        }))
-                      }
-                    />
-                  </label>
+                  <TrilingualFields
+                    label="Notice line"
+                    english={draft.message}
+                    arabic={draft.messageAr}
+                    russian={draft.messageRu}
+                    onEnglish={(value) =>
+                      setLines((current) => ({
+                        ...current,
+                        [notice.id]: { ...draft, ...current[notice.id], message: value },
+                      }))
+                    }
+                    onArabic={(value) =>
+                      setLines((current) => ({
+                        ...current,
+                        [notice.id]: { ...draft, ...current[notice.id], messageAr: value },
+                      }))
+                    }
+                    onRussian={(value) =>
+                      setLines((current) => ({
+                        ...current,
+                        [notice.id]: { ...draft, ...current[notice.id], messageRu: value },
+                      }))
+                    }
+                  />
                   <button
                     type="button"
                     className="btn btn-line"
                     aria-label="Save the notice line"
                     disabled={saving === `${notice.id}:line`}
                     onClick={() => {
-                      const message = (
-                        lines[notice.id] ?? notice.message
-                      ).trim();
+                      const next = lines[notice.id] ?? draft;
+                      const message = next.message.trim();
                       if (message.length < 8) {
                         setNote("Write the notice in a full sentence.");
                         return;
@@ -1311,7 +1342,11 @@ export function AdminAnnouncementsPage() {
                         `/api/v1/admin/announcements/${encodeURIComponent(notice.id)}/message`,
                         {
                           method: "POST",
-                          body: JSON.stringify({ message }),
+                          body: JSON.stringify({
+                            message,
+                            messageAr: next.messageAr.trim(),
+                            messageRu: next.messageRu.trim(),
+                          }),
                         },
                       )
                         .then((body) => {
@@ -1324,7 +1359,11 @@ export function AdminAnnouncementsPage() {
                           );
                           setLines((current) => ({
                             ...current,
-                            [body.announcement.id]: body.announcement.message,
+                            [body.announcement.id]: {
+                              message: body.announcement.message,
+                              messageAr: body.announcement.messageAr || "",
+                              messageRu: body.announcement.messageRu || "",
+                            },
                           }));
                         })
                         .catch((error: unknown) =>
@@ -1353,7 +1392,8 @@ export function AdminAnnouncementsPage() {
                   </button>
                 </td>
               </tr>
-            ))
+            );
+            })
           )}
         </tbody>
       </table>

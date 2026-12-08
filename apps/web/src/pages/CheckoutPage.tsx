@@ -8,6 +8,7 @@ import { useConfirmationEyebrow } from "@/hooks/useConfirmationEyebrow";
 import { useTellBoutique } from "@/hooks/useTellBoutique";
 import { useWhatsApp } from "@/hooks/useWhatsApp";
 import { useSeo } from "@/lib/seo";
+import { useT } from "@/lib/locale";
 import { applyServerLines } from "@/store/syncCart";
 import { useCart } from "@/store/useCart";
 import { useSession } from "@/store/useSession";
@@ -69,6 +70,7 @@ type SavedAddress = {
 };
 
 export function CheckoutPage() {
+  const t = useT();
   const checkoutEyebrow = useCheckoutEyebrow();
   const lines = useCart((state) => state.lines);
   const user = useSession((state) => state.user);
@@ -78,9 +80,7 @@ export function CheckoutPage() {
   const [city, setCity] = useState("Dubai");
   const [quote, setQuote] = useState<Quote | null>(null);
   const [note, setNote] = useState(
-    params.get("cancelled") === "1"
-      ? "Card checkout was cancelled. The bag is ready if you want to try again."
-      : "",
+    params.get("cancelled") === "1" ? t("checkout.cancelledNote") : "",
   );
   const [pending, setPending] = useState(false);
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
@@ -88,7 +88,7 @@ export function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<"cod" | "ziina">("cod");
   const [couponCode, setCouponCode] = useState("");
   const [couponBusy, setCouponBusy] = useState(false);
-  useSeo("Checkout — PERIS");
+  useSeo(t("checkout.seo"));
 
   const ziinaAvailable = quote?.methods?.includes("ziina") ?? false;
   const cardMinimumFils = quote?.cardMinimumFils ?? 200;
@@ -97,13 +97,13 @@ export function CheckoutPage() {
 
   function refreshQuote() {
     if (lines.length === 0) return;
-    void loadQuote(city, token).then((result) => {
+    void loadQuote(city, token, t).then((result) => {
       if (result.quote) {
         setQuote(result.quote);
         if (result.quote.coupon?.code) setCouponCode(result.quote.coupon.code);
       } else {
         setQuote(null);
-        setNote(result.error ?? "Delivery could not be priced.");
+        setNote(result.error ?? t("checkout.errorDelivery"));
       }
     });
   }
@@ -138,7 +138,7 @@ export function CheckoutPage() {
       return;
     }
     const handle = window.setTimeout(() => {
-      void loadQuote(city, token).then((result) => {
+      void loadQuote(city, token, t).then((result) => {
         if (result.quote) {
           setQuote(result.quote);
           setNote((current) =>
@@ -155,12 +155,12 @@ export function CheckoutPage() {
           }
         } else {
           setQuote(null);
-          setNote(result.error ?? "Delivery could not be priced.");
+          setNote(result.error ?? t("checkout.errorDelivery"));
         }
       });
     }, 250);
     return () => window.clearTimeout(handle);
-  }, [city, lines, token, params]);
+  }, [city, lines, token, params, t]);
 
   useEffect(() => {
     const row = addresses.find((item) => item.id === chosen);
@@ -174,10 +174,10 @@ export function CheckoutPage() {
       <div className="wrap" style={{ paddingBottom: 80, maxWidth: 720 }}>
         <header className="page-intro">
           <p className="eyebrow">{checkoutEyebrow}</p>
-          <h1>The bag is empty</h1>
+          <h1>{t("checkout.titleEmpty")}</h1>
         </header>
         <Link to="/shop" className="btn btn-fill">
-          View the edit
+          {t("checkout.continueShop")}
         </Link>
       </div>
     );
@@ -187,11 +187,9 @@ export function CheckoutPage() {
     <div className="wrap" style={{ paddingBottom: 80, maxWidth: 720 }}>
       <header className="page-intro">
         <p className="eyebrow">{checkoutEyebrow}</p>
-        <h1>Delivery</h1>
+        <h1>{t("checkout.title")}</h1>
         <p className="lede" style={{ marginTop: 16 }}>
-          {ziinaAvailable
-            ? "Cash on delivery in Dubai, or card through Ziina. A success page never marks an order paid by itself."
-            : "Cash on delivery in Dubai. The order is confirmed by the atelier system and stays unpaid until the courier collects. Card payment is not connected."}
+          {ziinaAvailable ? t("checkout.ledeCard") : t("checkout.ledeCod")}
         </p>
       </header>
       <form
@@ -213,6 +211,7 @@ export function CheckoutPage() {
               paymentMethod,
             },
             token,
+            t,
           )
             .then((placed) => {
               sessionStorage.removeItem("peris-checkout-key");
@@ -229,14 +228,14 @@ export function CheckoutPage() {
               setNote(
                 error instanceof Error
                   ? error.message
-                  : "The order was not created.",
+                  : t("checkout.errorCreate"),
               );
               setPending(false);
             });
         }}
       >
         <label className="field">
-          <span>Full name</span>
+          <span>{t("checkout.fullName")}</span>
           <input
             name="name"
             defaultValue={
@@ -247,7 +246,7 @@ export function CheckoutPage() {
           />
         </label>
         <label className="field">
-          <span>Email</span>
+          <span>{t("checkout.email")}</span>
           <input
             name="email"
             type="email"
@@ -256,7 +255,7 @@ export function CheckoutPage() {
           />
         </label>
         <label className="field">
-          <span>Phone</span>
+          <span>{t("checkout.phone")}</span>
           <input
             name="phone"
             defaultValue={picked?.phone ?? ""}
@@ -265,12 +264,12 @@ export function CheckoutPage() {
         </label>
         {addresses.length > 0 ? (
           <label className="field">
-            <span>Saved address</span>
+            <span>{t("checkout.savedAddress")}</span>
             <select
               value={chosen}
               onChange={(event) => setChosen(event.target.value)}
             >
-              <option value="">Type a new address</option>
+              <option value="">{t("checkout.newAddress")}</option>
               {addresses.map((address) => (
                 <option key={address.id} value={address.id}>
                   {address.line}, {address.city}
@@ -280,7 +279,7 @@ export function CheckoutPage() {
           </label>
         ) : null}
         <label className="field">
-          <span>City</span>
+          <span>{t("checkout.city")}</span>
           <input
             name="city"
             value={city}
@@ -288,14 +287,14 @@ export function CheckoutPage() {
           />
         </label>
         <label className="field">
-          <span>Address</span>
+          <span>{t("checkout.address")}</span>
           <textarea name="address" defaultValue={picked?.line ?? ""} />
         </label>
         <div className="field">
-          <span>Coupon</span>
+          <span>{t("checkout.coupon")}</span>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <input
-              aria-label="Coupon code"
+              aria-label={t("checkout.coupon")}
               value={couponCode}
               onChange={(event) => setCouponCode(event.target.value)}
               disabled={Boolean(quote?.coupon)}
@@ -318,7 +317,9 @@ export function CheckoutPage() {
                         error?: string;
                       };
                       if (!response.ok) {
-                        throw new Error(body.error ?? "The code was not removed.");
+                        throw new Error(
+                          body.error ?? t("checkout.errorCouponRemove"),
+                        );
                       }
                       setCouponCode("");
                       refreshQuote();
@@ -327,13 +328,13 @@ export function CheckoutPage() {
                       setNote(
                         error instanceof Error
                           ? error.message
-                          : "The code was not removed.",
+                          : t("checkout.errorCouponRemove"),
                       ),
                     )
                     .finally(() => setCouponBusy(false));
                 }}
               >
-                Remove code
+                {t("checkout.removeCoupon")}
               </button>
             ) : (
               <button
@@ -356,7 +357,7 @@ export function CheckoutPage() {
                       };
                       if (!response.ok) {
                         throw new Error(
-                          body.error ?? "That code is not valid.",
+                          body.error ?? t("checkout.errorCouponInvalid"),
                         );
                       }
                       if (body.coupon?.code) setCouponCode(body.coupon.code);
@@ -366,20 +367,20 @@ export function CheckoutPage() {
                       setNote(
                         error instanceof Error
                           ? error.message
-                          : "That code is not valid.",
+                          : t("checkout.errorCouponInvalid"),
                       ),
                     )
                     .finally(() => setCouponBusy(false));
                 }}
               >
-                Apply code
+                {t("checkout.apply")}
               </button>
             )}
           </div>
         </div>
         {ziinaAvailable ? (
           <fieldset className="field">
-            <legend>Payment</legend>
+            <legend>{t("checkout.payment")}</legend>
             <label>
               <input
                 type="radio"
@@ -387,7 +388,7 @@ export function CheckoutPage() {
                 checked={paymentMethod === "cod"}
                 onChange={() => setPaymentMethod("cod")}
               />{" "}
-              Cash on delivery
+              {t("checkout.cod")}
             </label>
             <label>
               <input
@@ -397,7 +398,7 @@ export function CheckoutPage() {
                 disabled={!cardAllowed}
                 onChange={() => setPaymentMethod("ziina")}
               />{" "}
-              Card (Ziina)
+              {t("checkout.card")}
             </label>
             {cardAllowed ? null : (
               <p>
@@ -413,18 +414,23 @@ export function CheckoutPage() {
               {quote.shipping.name}, {quote.shipping.estimatedMinDays}–
               {quote.shipping.estimatedMaxDays} days
             </p>
-            <p>Pieces {formatAed(quote.subtotalFils)}</p>
+            <p>
+              {t("checkout.pieces")} {formatAed(quote.subtotalFils)}
+            </p>
             {quote.discountFils ? (
               <p>
-                Code {quote.coupon?.code ?? ""} −
+                {t("checkout.discount", { code: quote.coupon?.code ?? "" })} −
                 {formatAed(quote.discountFils)}
               </p>
             ) : null}
-            <p>Delivery {formatAed(quote.shippingFils)}</p>
-            <p>Total {formatAed(quote.totalFils)}</p>
             <p>
-              Includes VAT of {formatAed(quote.vatFils)}. Nothing is marked
-              paid by this page.
+              {t("checkout.delivery")} {formatAed(quote.shippingFils)}
+            </p>
+            <p>
+              {t("checkout.total")} {formatAed(quote.totalFils)}
+            </p>
+            <p>
+              {t("checkout.vatIncludes", { amount: formatAed(quote.vatFils) })}
             </p>
           </div>
         ) : null}
@@ -436,8 +442,8 @@ export function CheckoutPage() {
           disabled={pending || !quote}
         >
           {paymentMethod === "ziina"
-            ? "Continue to card payment"
-            : "Place cash on delivery order"}
+            ? t("checkout.placeCard")
+            : t("checkout.placeCod")}
         </button>
       </form>
     </div>
@@ -445,6 +451,7 @@ export function CheckoutPage() {
 }
 
 export function ConfirmationPage() {
+  const t = useT();
   const confirmationEyebrow = useConfirmationEyebrow();
   const [params] = useSearchParams();
   const number = params.get("number") ?? "";
@@ -452,13 +459,13 @@ export function ConfirmationPage() {
   const paymentId = params.get("payment") ?? "";
   const [order, setOrder] = useState<PublicOrder | null>(null);
   const [note, setNote] = useState("");
-  useSeo(number ? `${number} — PERIS` : "Order — PERIS");
+  useSeo(number ? `${number} — PERIS` : t("checkout.seoOrder"));
 
   useEffect(() => {
     if (!number || !email) return;
     let cancelled = false;
     const load = () =>
-      trackOrder(number, email)
+      trackOrder(number, email, t("checkout.errorOpen"))
         .then((result) => {
           if (!cancelled) setOrder(result);
         })
@@ -467,7 +474,7 @@ export function ConfirmationPage() {
             setNote(
               error instanceof Error
                 ? error.message
-                : "The order could not be opened.",
+                : t("checkout.errorOpen"),
             );
           }
         });
@@ -487,13 +494,13 @@ export function ConfirmationPage() {
       cancelled = true;
       window.clearInterval(handle);
     };
-  }, [number, email, paymentId]);
+  }, [number, email, paymentId, t]);
 
   return (
     <div className="wrap" style={{ paddingBottom: 80, maxWidth: 720 }}>
       <header className="page-intro">
         <p className="eyebrow">{confirmationEyebrow}</p>
-        <h1>{order ? order.number : "Confirmation"}</h1>
+        <h1>{order ? order.number : t("checkout.confirmationFallback")}</h1>
       </header>
       {note ? <p className="notice">{note}</p> : null}
       {order ? <OrderReceipt order={order} /> : null}
@@ -502,6 +509,7 @@ export function ConfirmationPage() {
 }
 
 export function OrderReceipt({ order }: { order: PublicOrder }) {
+  const t = useT();
   const whatsapp = useWhatsApp();
   const checkoutPrefill = useCheckoutPrefill();
   const tellBoutique = useTellBoutique();
@@ -514,25 +522,25 @@ export function OrderReceipt({ order }: { order: PublicOrder }) {
       <p className="notice">
         {order.status === "CANCELLED"
           ? order.paymentMethod === "ziina"
-            ? "This card order was cancelled. The stock hold was released. No payment was taken."
-            : "This order was cancelled. No payment was taken."
+            ? t("checkout.statusCardCancelled")
+            : t("checkout.statusCancelled")
           : order.status === "REFUNDED"
-            ? "The cash refund has been recorded. No card refund was sent."
+            ? t("checkout.statusRefunded")
             : order.paid
-              ? "Payment has been recorded."
+              ? t("checkout.statusPaid")
               : awaitingCard
-                ? "Waiting for Ziina to confirm the card payment. This page does not mark the order paid."
-                : "Cash on delivery. This order is confirmed and unpaid. No card payment was taken."}
+                ? t("checkout.statusAwaitingCard")
+                : t("checkout.statusCodConfirmed")}
       </p>
       <p>{order.statusLabel}</p>
       {order.trackingNumber ? (
         <p>
-          {`Tracking ${order.trackingNumber}${order.carrier ? `, ${order.carrier}` : ""}`}
+          {`${t("checkout.tracking", { number: order.trackingNumber })}${order.carrier ? `, ${order.carrier}` : ""}`}
           {order.trackingUrl ? (
             <>
               {" · "}
               <a href={order.trackingUrl} rel="noreferrer" target="_blank">
-                Open tracking
+                {t("checkout.openTracking")}
               </a>
             </>
           ) : null}
@@ -547,10 +555,12 @@ export function OrderReceipt({ order }: { order: PublicOrder }) {
           </li>
         ))}
       </ul>
-      <p>Delivery {formatAed(order.shippingFils)}</p>
+      <p>{t("checkout.receiptDelivery", { amount: formatAed(order.shippingFils) })}</p>
       <p>
-        Total {formatAed(order.totalFils)}, including VAT of{" "}
-        {formatAed(order.vatFils)}
+        {t("checkout.receiptTotal", {
+          total: formatAed(order.totalFils),
+          vat: formatAed(order.vatFils),
+        })}
       </p>
       <a
         className="btn btn-line"
@@ -566,7 +576,11 @@ export function OrderReceipt({ order }: { order: PublicOrder }) {
   );
 }
 
-export async function trackOrder(number: string, email: string) {
+export async function trackOrder(
+  number: string,
+  email: string,
+  openError = "The order could not be opened.",
+) {
   const response = await fetch(
     `/api/v1/orders/track?number=${encodeURIComponent(number)}&email=${encodeURIComponent(email)}`,
   );
@@ -575,7 +589,7 @@ export async function trackOrder(number: string, email: string) {
     error?: string;
   };
   if (!response.ok || !body.order)
-    throw new Error(body.error ?? "The order could not be opened.");
+    throw new Error(body.error ?? openError);
   return body.order;
 }
 
@@ -587,7 +601,13 @@ function checkoutKey() {
   return key;
 }
 
-async function loadQuote(city: string, token: string | null) {
+type TranslateFn = (key: string, vars?: Record<string, string | number>) => string;
+
+async function loadQuote(
+  city: string,
+  token: string | null,
+  t: TranslateFn,
+) {
   try {
     const response = await fetch("/api/v1/checkout/quote", {
       method: "POST",
@@ -599,16 +619,17 @@ async function loadQuote(city: string, token: string | null) {
       error?: string;
     };
     if (!response.ok)
-      return { error: body.error ?? "Delivery could not be priced." };
+      return { error: body.error ?? t("checkout.errorDelivery") };
     return { quote: body };
   } catch {
-    return { error: "The atelier system is not reachable." };
+    return { error: t("checkout.errorUnreachable") };
   }
 }
 
 async function placeOrder(
   input: Record<string, string>,
   token: string | null,
+  t: TranslateFn,
 ) {
   const response = await fetch("/api/v1/checkout", {
     method: "POST",
@@ -623,8 +644,8 @@ async function placeOrder(
     error?: string;
   };
   if (!response.ok || !body.order)
-    throw new Error(body.error ?? "The order was not created.");
-  if (body.order.paid) throw new Error("The order was recorded incorrectly.");
+    throw new Error(body.error ?? t("checkout.errorCreate"));
+  if (body.order.paid) throw new Error(t("checkout.errorIncorrect"));
   return {
     order: body.order,
     paymentId: body.paymentId ?? null,

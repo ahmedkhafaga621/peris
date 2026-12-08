@@ -1,17 +1,18 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { housePolicies } from "@/data/policies";
 import { bespokeSendWhatsAppMessage, phoneHref, whatsappHref } from "@/data/site";
+import { pickLocalizedField, useLocale, useT } from "@/lib/locale";
 import {
   OrderReceipt,
   trackOrder,
   type PublicOrder,
 } from "@/pages/CheckoutPage";
 import { requestAppointment } from "@/lib/appointments";
-import { sendContactMessage } from "@/lib/messages";
+import { sendContactMessage } from "@/lib/contact";
 import { useAddress } from "@/hooks/useAddress";
 import { useAppointmentEyebrow } from "@/hooks/useAppointmentEyebrow";
 import { useAppointmentPrefill } from "@/hooks/useAppointmentPrefill";
@@ -40,25 +41,30 @@ import { useSeo } from "@/lib/seo";
 import { useSession } from "@/store/useSession";
 import { ABAYA_LENGTHS, ABAYA_SIZES } from "@peris/shared";
 
-const contactSchema = z.object({
-  name: z.string().min(2, "Enter your name"),
-  email: z.string().email("Enter a valid email"),
-  phone: z.string().min(8, "Enter a phone number"),
-  message: z.string().min(8, "Write a short message"),
-});
+type TranslateFn = (key: string, vars?: Record<string, string | number>) => string;
 
-type ContactValues = z.infer<typeof contactSchema>;
+function createContactSchema(t: TranslateFn) {
+  return z.object({
+    name: z.string().min(2, t("form.enterName")),
+    email: z.string().email(t("form.enterEmail")),
+    phone: z.string().min(8, t("form.enterPhone")),
+    message: z.string().min(8, t("form.writeMessage")),
+  });
+}
+
+type ContactValues = z.infer<ReturnType<typeof createContactSchema>>;
 
 export function AboutPage() {
+  const t = useT();
   const parent = useParent();
   const story = useStory();
   const aboutAlt = useAboutAlt();
-  useSeo("About — PERIS", story);
+  useSeo(t("about.seo"), story);
   return (
     <article className="wrap" style={{ paddingBottom: 80 }}>
       <header className="page-intro">
         <p className="eyebrow">{parent}</p>
-        <h1>About PERIS</h1>
+        <h1>{t("about.title")}</h1>
       </header>
       <div className="story">
         <img
@@ -68,7 +74,7 @@ export function AboutPage() {
         <div className="story-copy">
           <p className="lede">{story}</p>
           <Link to="/bespoke" className="link-quiet">
-            Commission a piece
+            {t("about.commission")}
           </Link>
         </div>
       </div>
@@ -77,9 +83,10 @@ export function AboutPage() {
 }
 
 export function ContactPage() {
+  const t = useT();
   const welcome = useWelcome();
   const contactEyebrow = useContactEyebrow();
-  useSeo("Contact — PERIS", welcome);
+  useSeo(t("contact.seo"), welcome);
   const hours = useHours();
   const address = useAddress();
   const phone = usePhone();
@@ -87,7 +94,10 @@ export function ContactPage() {
   const appointmentPrefill = useAppointmentPrefill();
   const waBoutique = useWaBoutique();
   const maps = useMaps();
-  const form = useForm<ContactValues>({ resolver: zodResolver(contactSchema) });
+  const contactSchema = useMemo(() => createContactSchema(t), [t]);
+  const form = useForm<ContactValues>({
+    resolver: zodResolver(contactSchema),
+  });
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
 
@@ -103,7 +113,7 @@ export function ContactPage() {
         setError(
           reason instanceof Error
             ? reason.message
-            : "The message was not saved.",
+            : t("contact.saveFail"),
         );
       });
   }
@@ -112,7 +122,7 @@ export function ContactPage() {
     <div className="wrap" style={{ paddingBottom: 80 }}>
       <header className="page-intro">
         <p className="eyebrow">{contactEyebrow}</p>
-        <h1>Contact</h1>
+        <h1>{t("contact.title")}</h1>
         <p className="lede" style={{ marginTop: 16 }}>
           {welcome}
         </p>
@@ -123,31 +133,32 @@ export function ContactPage() {
           onSubmit={form.handleSubmit(onSubmit)}
           noValidate
         >
-          <Field label="Full name" error={form.formState.errors.name?.message}>
+          <Field
+            label={t("checkout.fullName")}
+            error={form.formState.errors.name?.message}
+          >
             <input {...form.register("name")} />
           </Field>
-          <Field label="Email" error={form.formState.errors.email?.message}>
+          <Field label={t("bespoke.email")} error={form.formState.errors.email?.message}>
             <input type="email" {...form.register("email")} />
           </Field>
-          <Field label="Phone" error={form.formState.errors.phone?.message}>
+          <Field label={t("bespoke.phone")} error={form.formState.errors.phone?.message}>
             <input {...form.register("phone")} />
           </Field>
-          <Field label="Message" error={form.formState.errors.message?.message}>
+          <Field
+            label={t("contact.message")}
+            error={form.formState.errors.message?.message}
+          >
             <textarea {...form.register("message")} />
           </Field>
           {error ? <p className="field-error">{error}</p> : null}
-          {saved ? (
-            <p className="notice">
-              The message is on the desk. The boutique is not emailed. For
-              today, WhatsApp or call the atelier.
-            </p>
-          ) : null}
+          {saved ? <p className="notice">{t("contact.saved")}</p> : null}
           <button
             type="submit"
             className="btn btn-fill"
             style={{ justifySelf: "start" }}
           >
-            Send
+            {t("contact.send")}
           </button>
         </form>
         <aside className="stack-form">
@@ -177,17 +188,21 @@ export function ContactPage() {
   );
 }
 
-const appointmentSchema = z.object({
-  name: z.string().min(2, "Enter your name"),
-  phone: z.string().min(8, "Enter a phone number"),
-  when: z.string().min(3, "Suggest a day and time"),
-  kind: z.enum(["fitting", "consultation"]),
-});
+function createAppointmentSchema(t: TranslateFn) {
+  return z.object({
+    name: z.string().min(2, t("form.enterName")),
+    phone: z.string().min(8, t("form.enterPhone")),
+    when: z.string().min(3, t("form.suggestWhen")),
+    kind: z.enum(["fitting", "consultation"]),
+  });
+}
 
-type AppointmentValues = z.infer<typeof appointmentSchema>;
+type AppointmentValues = z.infer<ReturnType<typeof createAppointmentSchema>>;
 
 function AppointmentForm() {
+  const t = useT();
   const appointmentEyebrow = useAppointmentEyebrow();
+  const appointmentSchema = useMemo(() => createAppointmentSchema(t), [t]);
   const form = useForm<AppointmentValues>({
     resolver: zodResolver(appointmentSchema),
     defaultValues: { kind: "fitting" },
@@ -216,41 +231,42 @@ function AppointmentForm() {
             setError(
               reason instanceof Error
                 ? reason.message
-                : "The request was not saved.",
+                : t("appointment.saveFail"),
             );
           });
       })}
     >
       <p className="eyebrow">{appointmentEyebrow}</p>
-      <Field label="Name" error={form.formState.errors.name?.message}>
+      <Field label={t("bespoke.name")} error={form.formState.errors.name?.message}>
         <input {...form.register("name")} />
       </Field>
-      <Field label="Phone" error={form.formState.errors.phone?.message}>
+      <Field label={t("bespoke.phone")} error={form.formState.errors.phone?.message}>
         <input {...form.register("phone")} />
       </Field>
-      <Field label="Preferred time" error={form.formState.errors.when?.message}>
-        <input {...form.register("when")} placeholder="Sunday, 4:00 PM" />
+      <Field
+        label={t("appointment.when")}
+        error={form.formState.errors.when?.message}
+      >
+        <input
+          {...form.register("when")}
+          placeholder={t("appointment.whenPlaceholder")}
+        />
       </Field>
       <label className="field">
-        <span>Visit</span>
+        <span>{t("contact.visit")}</span>
         <select {...form.register("kind")}>
-          <option value="fitting">Fitting</option>
-          <option value="consultation">Design consultation</option>
+          <option value="fitting">{t("appointment.fitting")}</option>
+          <option value="consultation">{t("appointment.consultation")}</option>
         </select>
       </label>
       {error ? <p className="field-error">{error}</p> : null}
-      {saved ? (
-        <p className="notice">
-          The request is on the desk. Confirm the time on WhatsApp so the
-          boutique sees it today.
-        </p>
-      ) : null}
+      {saved ? <p className="notice">{t("appointment.saved")}</p> : null}
       <button
         type="submit"
         className="btn btn-line"
         style={{ justifySelf: "start" }}
       >
-        Request a time
+        {t("appointment.request")}
       </button>
     </form>
   );
@@ -274,27 +290,22 @@ function Field({
   );
 }
 
-const steps = [
-  "Select the preferred design",
-  "Select fabric",
-  "Select color",
-  "Enter measurements",
-  "Add customization notes",
-  "Upload inspiration images",
-  "Submit the request",
-];
-
-function lengthChoice(lengths: readonly number[]) {
-  const sorted = [...lengths].sort((a, b) => a - b);
-  const low = sorted[0];
-  const high = sorted[sorted.length - 1];
-  return low === high
-    ? `a length of ${low} inches`
-    : `a length from ${low} to ${high} inches`;
-}
-
 export function BespokePage() {
-  useSeo("Bespoke tailoring — PERIS");
+  const t = useT();
+  const { locale } = useLocale();
+  useSeo(t("bespoke.seo"));
+  const steps = useMemo(
+    () => [
+      t("bespoke.step.design"),
+      t("bespoke.step.fabric"),
+      t("bespoke.step.color"),
+      t("bespoke.step.measurements"),
+      t("bespoke.step.notes"),
+      t("bespoke.step.upload"),
+      t("bespoke.step.submit"),
+    ],
+    [t],
+  );
   const bespokeEyebrow = useBespokeEyebrow();
   const bespokeSendPrefill = useBespokeSendPrefill();
   const optionsQuery = useBespokeOptionsQuery();
@@ -333,7 +344,7 @@ export function BespokePage() {
     if (!options) return;
     const nextDesigns = options.designs;
     const nextFabrics = options.fabrics;
-    const nextColors = options.colors;
+    const nextColors = options.colors.map((color) => color.name);
     const nextLengths = options.lengths;
     setForm((current) => ({
       ...current,
@@ -395,13 +406,11 @@ export function BespokePage() {
         (number) => Number.isFinite(number) && number >= 30 && number <= 250,
       );
       if (!lengths.length) {
-        setError("The atelier lengths are not available yet.");
+        setError(t("form.lengthsUnavailable"));
         return;
       }
       if (!valid || !lengthOk) {
-        setError(
-          `Enter each measurement in centimetres, and choose ${lengthChoice(lengths)}.`,
-        );
+        setError(t("form.enterMeasurements"));
         return;
       }
     }
@@ -411,7 +420,7 @@ export function BespokePage() {
         !form.email.includes("@") ||
         form.phone.trim().length < 8
       ) {
-        setError("Enter your name, email, and phone so the atelier can reply.");
+        setError(t("form.bespokeNeedContact"));
         return;
       }
       setError("");
@@ -444,15 +453,17 @@ export function BespokePage() {
             request?: { number: string };
             error?: string;
           };
-          if (!response.ok || !body.request)
-            throw new Error(body.error ?? "The request was not sent.");
+          if (!response.ok)
+            throw new Error(body.error ?? t("bespoke.sendFail"));
+          if (!body.request)
+            throw new Error(body.error ?? t("bespoke.saveFail"));
           setNumber(body.request.number);
         })
         .catch((reason: unknown) =>
           setError(
             reason instanceof Error
               ? reason.message
-              : "The request was not sent.",
+              : t("bespoke.sendFail"),
           ),
         )
         .finally(() => setPending(false));
@@ -466,10 +477,9 @@ export function BespokePage() {
     <div className="wrap" style={{ paddingBottom: 80 }}>
       <header className="page-intro">
         <p className="eyebrow">{bespokeEyebrow}</p>
-        <h1>Bespoke tailoring</h1>
+        <h1>{t("bespoke.title")}</h1>
         <p className="lede" style={{ marginTop: 16 }}>
-          Design your own Abaya, and let our master tailors turn your vision
-          into reality.
+          {t("bespoke.lede")}
         </p>
       </header>
       <ol
@@ -488,10 +498,7 @@ export function BespokePage() {
       </ol>
       {number ? (
         <div className="stack-form">
-          <p className="lede">
-            Request {number} is with the atelier. A price is not quoted yet. You
-            can still send the same note on WhatsApp.
-          </p>
+          <p className="lede">{t("bespoke.sent", { number })}</p>
           <a
             className="btn btn-fill"
             style={{ justifySelf: "start" }}
@@ -515,9 +522,9 @@ export function BespokePage() {
         <form className="stack-form" onSubmit={next} style={{ maxWidth: 640 }}>
           {step === 0 ? (
             <label className="field">
-              <span>Design</span>
+              <span>{t("bespoke.design")}</span>
               {optionsQuery.isError ? (
-                <p>The atelier designs are not available.</p>
+                <p>{t("bespoke.designsMissing")}</p>
               ) : designs.length ? (
                 <select
                   aria-label="Bespoke design"
@@ -529,15 +536,15 @@ export function BespokePage() {
                   ))}
                 </select>
               ) : (
-                <p>Opening the designs.</p>
+                <p>{t("bespoke.designsOpening")}</p>
               )}
             </label>
           ) : null}
           {step === 1 ? (
             <label className="field">
-              <span>Fabric</span>
+              <span>{t("bespoke.fabric")}</span>
               {optionsQuery.isError ? (
-                <p>The atelier fabrics are not available.</p>
+                <p>{t("bespoke.fabricsMissing")}</p>
               ) : fabrics.length ? (
                 <select
                   aria-label="Bespoke fabric"
@@ -549,27 +556,29 @@ export function BespokePage() {
                   ))}
                 </select>
               ) : (
-                <p>Opening the fabrics.</p>
+                <p>{t("bespoke.fabricsOpening")}</p>
               )}
             </label>
           ) : null}
           {step === 2 ? (
             <label className="field">
-              <span>Color</span>
+              <span>{t("bespoke.color")}</span>
               {optionsQuery.isError ? (
-                <p>The atelier colors are not available.</p>
+                <p>{t("bespoke.colorsMissing")}</p>
               ) : colors.length ? (
                 <select
                   aria-label="Bespoke color"
                   value={form.color}
                   onChange={(event) => update({ color: event.target.value })}
                 >
-                  {colors.map((name) => (
-                    <option key={name}>{name}</option>
+                  {colors.map((color) => (
+                    <option key={color.name} value={color.name}>
+                      {pickLocalizedField(locale, color.name, color.nameAr, color.nameRu)}
+                    </option>
                   ))}
                 </select>
               ) : (
-                <p>Opening the colors.</p>
+                <p>{t("bespoke.colorsOpening")}</p>
               )}
             </label>
           ) : null}
@@ -577,7 +586,7 @@ export function BespokePage() {
             <div className="stack-form">
               {saved.length > 0 ? (
                 <label className="field">
-                  <span>Saved measurements</span>
+                  <span>{t("bespoke.savedMeasurements")}</span>
                   <select
                     defaultValue=""
                     onChange={(event) => {
@@ -613,7 +622,7 @@ export function BespokePage() {
                       });
                     }}
                   >
-                    <option value="">Type measurements</option>
+                    <option value="">{t("bespoke.typeMeasurements")}</option>
                     {saved.map((row) => (
                       <option key={row.id} value={row.id}>
                         {row.label}
@@ -624,15 +633,15 @@ export function BespokePage() {
               ) : null}
               {(
                 [
-                  ["height", "Height"],
-                  ["shoulder", "Shoulder width"],
-                  ["sleeve", "Sleeve length"],
-                  ["chest", "Chest"],
-                  ["waist", "Waist"],
+                  ["height", "account.height"],
+                  ["shoulder", "account.shoulder"],
+                  ["sleeve", "account.sleeve"],
+                  ["chest", "account.chest"],
+                  ["waist", "account.waist"],
                 ] as const
-              ).map(([key, label]) => (
+              ).map(([key, labelKey]) => (
                 <label key={key} className="field">
-                  <span>{label}</span>
+                  <span>{t(labelKey)}</span>
                   <input
                     value={form[key]}
                     onChange={(event) => update({ [key]: event.target.value })}
@@ -640,9 +649,9 @@ export function BespokePage() {
                 </label>
               ))}
               <label className="field">
-                <span>Desired abaya length (inches)</span>
+                <span>{t("bespoke.length")}</span>
                 {optionsQuery.isError ? (
-                  <p>The atelier lengths are not available.</p>
+                  <p>{t("bespoke.lengthsMissing")}</p>
                 ) : lengths.length ? (
                   <select
                     aria-label="Bespoke length"
@@ -656,14 +665,14 @@ export function BespokePage() {
                     ))}
                   </select>
                 ) : (
-                  <p>Opening the lengths.</p>
+                  <p>{t("bespoke.lengthsOpening")}</p>
                 )}
               </label>
             </div>
           ) : null}
           {step === 4 ? (
             <label className="field">
-              <span>Notes</span>
+              <span>{t("bespoke.notes")}</span>
               <textarea
                 value={form.notes}
                 onChange={(event) => update({ notes: event.target.value })}
@@ -672,7 +681,7 @@ export function BespokePage() {
           ) : null}
           {step === 5 ? (
             <label className="field">
-              <span>Inspiration image</span>
+              <span>{t("bespoke.image")}</span>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -680,35 +689,34 @@ export function BespokePage() {
                   update({ imageName: event.target.files?.[0]?.name ?? "" })
                 }
               />
-              <small className="notice">
-                The file stays on this device. Attach it in WhatsApp when you
-                send the request.
-              </small>
+              <small className="notice">{t("bespoke.uploadHint")}</small>
             </label>
           ) : null}
           {step === 6 ? (
             <div className="stack-form">
               <p>
-                {form.design}, {form.fabric}, {form.color}. Length {form.length}{" "}
-                in.
-                {form.notes ? ` Notes: ${form.notes}` : ""}
+                {form.design}, {form.fabric}, {form.color}.{" "}
+                {t("bespoke.reviewLength", { length: form.length })}
+                {form.notes
+                  ? ` ${t("bespoke.reviewNotes", { notes: form.notes })}`
+                  : ""}
               </p>
               <label className="field">
-                <span>Name</span>
+                <span>{t("bespoke.name")}</span>
                 <input
                   value={form.name}
                   onChange={(event) => update({ name: event.target.value })}
                 />
               </label>
               <label className="field">
-                <span>Email</span>
+                <span>{t("bespoke.email")}</span>
                 <input
                   value={form.email}
                   onChange={(event) => update({ email: event.target.value })}
                 />
               </label>
               <label className="field">
-                <span>Phone</span>
+                <span>{t("bespoke.phone")}</span>
                 <input
                   value={form.phone}
                   onChange={(event) => update({ phone: event.target.value })}
@@ -724,11 +732,11 @@ export function BespokePage() {
                 className="btn btn-line"
                 onClick={() => setStep(step - 1)}
               >
-                Back
+                {t("bespoke.back")}
               </button>
             ) : null}
             <button type="submit" className="btn btn-fill" disabled={pending}>
-              {step === steps.length - 1 ? "Submit request" : "Continue"}
+              {step === steps.length - 1 ? t("bespoke.submit") : t("bespoke.continue")}
             </button>
           </div>
         </form>
@@ -799,19 +807,21 @@ function PolicyCopy({ body }: { body: string }) {
 }
 
 export function PolicyPage() {
+  const t = useT();
   const policyEyebrow = usePolicyEyebrow();
+  const { locale } = useLocale();
   const { slug = "" } = useParams();
   const [page, setPage] = useState<{ title: string; body: string } | null>(
     null,
   );
   const [missing, setMissing] = useState(false);
-  useSeo(page ? `${page.title} — PERIS` : "Policy — PERIS");
+  useSeo(page ? `${page.title} — PERIS` : t("policy.seo"));
 
   useEffect(() => {
     let gone = false;
     setPage(null);
     setMissing(false);
-    void fetch(`/api/v1/pages/${encodeURIComponent(slug)}`)
+    void fetch(`/api/v1/pages/${encodeURIComponent(slug)}?lang=${locale}`)
       .then(async (response) => {
         const body = (await response.json().catch(() => ({}))) as {
           page?: { title: string; body: string };
@@ -825,25 +835,39 @@ export function PolicyPage() {
       .catch(() => {
         if (gone) return;
         const fallback = housePolicies[slug];
-        if (fallback) setPage(fallback);
-        else setMissing(true);
+        if (fallback) {
+          setPage({
+            title:
+              locale === "ar"
+                ? fallback.titleAr || fallback.title
+                : locale === "ru"
+                  ? fallback.titleRu || fallback.title
+                  : fallback.title,
+            body:
+              locale === "ar"
+                ? fallback.bodyAr || fallback.body
+                : locale === "ru"
+                  ? fallback.bodyRu || fallback.body
+                  : fallback.body,
+          });
+        } else setMissing(true);
       });
     return () => {
       gone = true;
     };
-  }, [slug]);
+  }, [slug, locale]);
 
   if (missing) {
     return (
       <div className="wrap page-intro">
-        <h1>This page is not in the house</h1>
+        <h1>{t("policy.missing")}</h1>
       </div>
     );
   }
   if (!page) {
     return (
       <div className="wrap page-intro">
-        <h1>Opening the page</h1>
+        <h1>{t("policy.opening")}</h1>
       </div>
     );
   }
@@ -859,8 +883,9 @@ export function PolicyPage() {
 }
 
 export function FaqPage() {
+  const t = useT();
   const faqEyebrow = useFaqEyebrow();
-  useSeo("FAQ — PERIS");
+  useSeo(t("faq.seo"));
   const hours = useHours();
   const address = useAddress();
   const phone = usePhone();
@@ -869,23 +894,20 @@ export function FaqPage() {
     <div className="wrap" style={{ paddingBottom: 80 }}>
       <header className="page-intro">
         <p className="eyebrow">{faqEyebrow}</p>
-        <h1>FAQ</h1>
+        <h1>{t("faq.title")}</h1>
       </header>
       <div className="stack-form" style={{ maxWidth: 720 }}>
         <article>
-          <h2 style={{ fontWeight: 400 }}>Where is the boutique?</h2>
+          <h2 style={{ fontWeight: 400 }}>{t("faq.where")}</h2>
           <p>{address}</p>
         </article>
         <article>
-          <h2 style={{ fontWeight: 400 }}>When are you open?</h2>
+          <h2 style={{ fontWeight: 400 }}>{t("faq.when")}</h2>
           <p>{hours}</p>
         </article>
         <article>
-          <h2 style={{ fontWeight: 400 }}>How do I reach the atelier?</h2>
-          <p>
-            Call {phone} or WhatsApp {whatsapp}. You can also write from the
-            contact page.
-          </p>
+          <h2 style={{ fontWeight: 400 }}>{t("faq.reach")}</h2>
+          <p>{t("faq.reachBody", { phone, whatsapp })}</p>
         </article>
       </div>
     </div>
@@ -898,22 +920,26 @@ function houseList(items: readonly string[]) {
   return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
 }
 
-function lengthSentence(lengths: readonly number[]) {
+function lengthSentence(
+  t: TranslateFn,
+  lengths: readonly number[],
+) {
   const sorted = [...lengths].sort((a, b) => a - b);
   const low = sorted[0];
   const high = sorted[sorted.length - 1];
   return low === high
-    ? `Length is chosen on the piece, at ${low} inches.`
-    : `Length is chosen on the piece, from ${low} to ${high} inches.`;
+    ? t("sizeGuide.lengthOne", { low })
+    : t("sizeGuide.lengthRange", { low, high });
 }
 
 export function SizeGuidePage() {
+  const t = useT();
   const sizeGuideEyebrow = useSizeGuideEyebrow();
   const sizeGuideBanner = useSizeGuideBanner();
   const [fit, setFit] = useState<{ sizes: string[]; lengths: number[] } | null>(
     null,
   );
-  useSeo("Size guide — PERIS");
+  useSeo(t("sizeGuide.seo"));
   useEffect(() => {
     void Promise.all([
       fetch("/api/v1/sizes").then((response) =>
@@ -944,18 +970,19 @@ export function SizeGuidePage() {
     <div className="wrap" style={{ paddingBottom: 80 }}>
       <header className="page-intro">
         <p className="eyebrow">{sizeGuideEyebrow}</p>
-        <h1>Size guide</h1>
+        <h1>{t("sizeGuide.title")}</h1>
       </header>
       <p className="draft-banner">{sizeGuideBanner}</p>
       {fit ? (
         <p className="lede" style={{ marginTop: 24 }}>
-          Ready pieces are offered in {houseList(fit.sizes)}.{" "}
-          {lengthSentence(fit.lengths)} Bespoke orders use your own height,
-          shoulder, sleeve, chest, waist, and desired length.
+          {t("sizeGuide.body", {
+            sizes: houseList(fit.sizes),
+            lengths: lengthSentence(t, fit.lengths),
+          })}
         </p>
       ) : (
         <p className="lede" style={{ marginTop: 24 }}>
-          Opening the size guide.
+          {t("sizeGuide.opening")}
         </p>
       )}
     </div>
@@ -963,18 +990,19 @@ export function SizeGuidePage() {
 }
 
 export function TrackPage() {
+  const t = useT();
   const trackEyebrow = useTrackEyebrow();
   const [number, setNumber] = useState("");
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
   const [order, setOrder] = useState<PublicOrder | null>(null);
-  useSeo("Track an order — PERIS");
+  useSeo(t("track.seo"));
 
   return (
     <div className="wrap" style={{ paddingBottom: 80, maxWidth: 720 }}>
       <header className="page-intro">
         <p className="eyebrow">{trackEyebrow}</p>
-        <h1>Track an order</h1>
+        <h1>{t("track.title")}</h1>
       </header>
       <form
         className="stack-form"
@@ -982,30 +1010,30 @@ export function TrackPage() {
           event.preventDefault();
           setOrder(null);
           if (!number.trim() || !email.includes("@")) {
-            setNote("Enter the order number and the email used at checkout.");
+            setNote(t("track.needBoth"));
             return;
           }
           setNote("");
-          void trackOrder(number, email)
+          void trackOrder(number, email, t("checkout.errorOpen"))
             .then(setOrder)
             .catch((error: unknown) =>
               setNote(
                 error instanceof Error
                   ? error.message
-                  : "The order could not be opened.",
+                  : t("checkout.errorOpen"),
               ),
             );
         }}
       >
         <label className="field">
-          <span>Order number</span>
+          <span>{t("track.orderNumber")}</span>
           <input
             value={number}
             onChange={(event) => setNumber(event.target.value)}
           />
         </label>
         <label className="field">
-          <span>Email</span>
+          <span>{t("track.email")}</span>
           <input
             type="email"
             value={email}
@@ -1018,7 +1046,7 @@ export function TrackPage() {
           className="btn btn-fill"
           style={{ justifySelf: "start" }}
         >
-          Look up
+          {t("track.submit")}
         </button>
       </form>
       {order ? (
@@ -1031,20 +1059,22 @@ export function TrackPage() {
 }
 
 export function NotFoundPage() {
+  const t = useT();
   const notFoundEyebrow = useNotFoundEyebrow();
-  useSeo("Page not found — PERIS");
+  useSeo(t("notFound.seo"));
   return (
     <div className="wrap page-intro" style={{ paddingBottom: 100 }}>
       <p className="eyebrow">{notFoundEyebrow}</p>
-      <h1>This page is not in the house</h1>
+      <h1>{t("notFound.title")}</h1>
       <Link to="/" className="btn btn-fill" style={{ marginTop: 24 }}>
-        Return home
+        {t("notFound.home")}
       </Link>
     </div>
   );
 }
 
 export function MaintenancePage() {
+  const t = useT();
   const hours = useHours();
   const address = useAddress();
   const maintenanceEyebrow = useMaintenanceEyebrow();
@@ -1052,9 +1082,9 @@ export function MaintenancePage() {
   return (
     <div className="wrap page-intro" style={{ minHeight: "70vh" }}>
       <p className="eyebrow">{maintenanceEyebrow}</p>
-      <h1>The house is briefly closed</h1>
+      <h1>{t("maintenance.title")}</h1>
       <p className="lede" style={{ marginTop: 16 }}>
-        The boutique remains open. {hours} {address}
+        {t("maintenance.lede", { hours, address })}
       </p>
     </div>
   );

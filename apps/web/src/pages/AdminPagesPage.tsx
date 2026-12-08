@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { TrilingualFields } from "@/components/TrilingualFields";
 import { useSeo } from "@/lib/seo";
 import { AdminChrome } from "@/pages/AdminPage";
 import { staffFetch, useStaffSession } from "@/store/useStaffSession";
@@ -8,14 +9,26 @@ type DeskPage = {
   slug: string;
   title: string;
   body: string;
+  titleAr?: string;
+  bodyAr?: string;
+  titleRu?: string;
+  bodyRu?: string;
   shown: boolean;
+};
+
+type DraftFields = {
+  title: string;
+  titleAr: string;
+  titleRu: string;
+  body: string;
+  bodyAr: string;
+  bodyRu: string;
 };
 
 export function AdminPagesPage() {
   const user = useStaffSession((state) => state.user);
   const [pages, setPages] = useState<DeskPage[]>([]);
-  const [titles, setTitles] = useState<Record<string, string>>({});
-  const [lines, setLines] = useState<Record<string, string>>({});
+  const [fields, setFields] = useState<Record<string, DraftFields>>({});
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState("");
   useSeo("Drafts — PERIS");
@@ -25,23 +38,33 @@ export function AdminPagesPage() {
     void staffFetch<{ pages: DeskPage[] }>("/api/v1/admin/pages")
       .then((body) => {
         setPages(body.pages);
-        setTitles((current) => {
+        setFields((current) => {
           const next = { ...current };
           for (const page of body.pages) {
-            if (next[page.id] === undefined) next[page.id] = page.title;
-          }
-          return next;
-        });
-        setLines((current) => {
-          const next = { ...current };
-          for (const page of body.pages) {
-            if (next[page.id] === undefined) next[page.id] = page.body;
+            if (next[page.id]) continue;
+            next[page.id] = {
+              title: page.title,
+              titleAr: page.titleAr || "",
+              titleRu: page.titleRu || "",
+              body: page.body,
+              bodyAr: page.bodyAr || "",
+              bodyRu: page.bodyRu || "",
+            };
           }
           return next;
         });
       })
-      .catch((error: unknown) => setNote(error instanceof Error ? error.message : "The drafts could not be opened."));
+      .catch((error: unknown) =>
+        setNote(error instanceof Error ? error.message : "The drafts could not be opened."),
+      );
   }, [user]);
+
+  function patchField(id: string, patch: Partial<DraftFields>) {
+    setFields((current) => ({
+      ...current,
+      [id]: { ...current[id], ...patch },
+    }));
+  }
 
   function setShown(page: DeskPage, shown: boolean) {
     setSaving(page.id);
@@ -53,7 +76,9 @@ export function AdminPagesPage() {
       .then((body) => {
         setPages((current) => current.map((item) => (item.id === body.page.id ? body.page : item)));
       })
-      .catch((error: unknown) => setNote(error instanceof Error ? error.message : "The draft was not changed."))
+      .catch((error: unknown) =>
+        setNote(error instanceof Error ? error.message : "The draft was not changed."),
+      )
       .finally(() => setSaving(""));
   }
 
@@ -63,115 +88,140 @@ export function AdminPagesPage() {
         <p className="eyebrow">Desk</p>
         <h1>Drafts</h1>
         <p className="lede" style={{ marginTop: 16 }}>
-          These pages stay drafts. Hiding one takes it off the shop. Showing it does not approve the policy. The title appears on the draft page. The wording appears on the draft page.
+          Edit each policy in English, Arabic, and Russian. Empty Arabic or Russian falls back to English on the shop.
         </p>
       </header>
       {note ? <p className="notice">{note}</p> : null}
-      <table className="admin-table">
-        <thead>
-          <tr>
-            <th>Draft</th>
-            <th>Shop</th>
-          </tr>
-        </thead>
-        <tbody>
-          {pages.length === 0 ? (
-            <tr>
-              <td colSpan={2}>No draft is on the desk.</td>
-            </tr>
-          ) : (
-            pages.map((page) => (
-              <tr key={page.id}>
-                <td>
-                  <strong>{page.title}</strong>
-                  <label className="field">
-                    <span>Title</span>
-                    <input
-                      aria-label={`Title for ${page.slug}`}
-                      value={titles[page.id] ?? page.title}
-                      onChange={(event) => setTitles((current) => ({ ...current, [page.id]: event.target.value }))}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className="btn btn-line"
-                    aria-label={`Save the title for ${page.slug}`}
-                    disabled={saving === `${page.id}:title`}
-                    onClick={() => {
-                      const title = (titles[page.id] ?? page.title).trim();
-                      if (title.length < 2) {
-                        setNote("Write the draft title.");
-                        return;
-                      }
-                      setSaving(`${page.id}:title`);
-                      setNote("");
-                      void staffFetch<{ page: DeskPage }>(`/api/v1/admin/pages/${encodeURIComponent(page.id)}/title`, {
+      <div className="stack-form" style={{ gap: 36 }}>
+        {pages.length === 0 ? <p>No draft is on the desk.</p> : null}
+        {pages.map((page) => {
+          const draft = fields[page.id] ?? {
+            title: page.title,
+            titleAr: "",
+            titleRu: "",
+            body: page.body,
+            bodyAr: "",
+            bodyRu: "",
+          };
+          return (
+            <article key={page.id} className="admin-card" style={{ paddingBottom: 24 }}>
+              <p className="eyebrow">{page.slug}</p>
+              <TrilingualFields
+                label="Title"
+                rows={2}
+                english={draft.title}
+                arabic={draft.titleAr}
+                russian={draft.titleRu}
+                onEnglish={(value) => patchField(page.id, { title: value })}
+                onArabic={(value) => patchField(page.id, { titleAr: value })}
+                onRussian={(value) => patchField(page.id, { titleRu: value })}
+              />
+              <button
+                type="button"
+                className="btn btn-line"
+                disabled={saving === `${page.id}:title`}
+                onClick={() => {
+                  if (draft.title.trim().length < 2) {
+                    setNote("Write the draft title.");
+                    return;
+                  }
+                  setSaving(`${page.id}:title`);
+                  setNote("");
+                  void staffFetch<{ page: DeskPage }>(
+                    `/api/v1/admin/pages/${encodeURIComponent(page.id)}/title`,
+                    {
+                      method: "POST",
+                      body: JSON.stringify({
+                        title: draft.title.trim(),
+                        titleAr: draft.titleAr.trim(),
+                        titleRu: draft.titleRu.trim(),
+                      }),
+                    },
+                  )
+                    .then((body) => {
+                      setPages((current) =>
+                        current.map((item) => (item.id === body.page.id ? body.page : item)),
+                      );
+                      patchField(page.id, {
+                        title: body.page.title,
+                        titleAr: body.page.titleAr || "",
+                        titleRu: body.page.titleRu || "",
+                      });
+                    })
+                    .catch((error: unknown) =>
+                      setNote(error instanceof Error ? error.message : "The title was not saved."),
+                    )
+                    .finally(() => setSaving(""));
+                }}
+              >
+                Save title
+              </button>
+              <TrilingualFields
+                label="Wording"
+                rows={8}
+                english={draft.body}
+                arabic={draft.bodyAr}
+                russian={draft.bodyRu}
+                onEnglish={(value) => patchField(page.id, { body: value })}
+                onArabic={(value) => patchField(page.id, { bodyAr: value })}
+                onRussian={(value) => patchField(page.id, { bodyRu: value })}
+              />
+              <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="btn btn-line"
+                  disabled={saving === `${page.id}:line`}
+                  onClick={() => {
+                    if (draft.body.trim().length < 8) {
+                      setNote("Write the draft in a full sentence.");
+                      return;
+                    }
+                    setSaving(`${page.id}:line`);
+                    setNote("");
+                    void staffFetch<{ page: DeskPage }>(
+                      `/api/v1/admin/pages/${encodeURIComponent(page.id)}/body`,
+                      {
                         method: "POST",
-                        body: JSON.stringify({ title }),
+                        body: JSON.stringify({
+                          body: draft.body.trim(),
+                          bodyAr: draft.bodyAr.trim(),
+                          bodyRu: draft.bodyRu.trim(),
+                        }),
+                      },
+                    )
+                      .then((body) => {
+                        setPages((current) =>
+                          current.map((item) => (item.id === body.page.id ? body.page : item)),
+                        );
+                        patchField(page.id, {
+                          body: body.page.body,
+                          bodyAr: body.page.bodyAr || "",
+                          bodyRu: body.page.bodyRu || "",
+                        });
                       })
-                        .then((body) => {
-                          setPages((current) => current.map((item) => (item.id === body.page.id ? body.page : item)));
-                          setTitles((current) => ({ ...current, [body.page.id]: body.page.title }));
-                        })
-                        .catch((error: unknown) => setNote(error instanceof Error ? error.message : "The title was not saved."))
-                        .finally(() => setSaving(""));
-                    }}
-                  >
-                    Save title
-                  </button>
-                  <label className="field">
-                    <span>Wording</span>
-                    <textarea
-                      aria-label={`Wording for ${page.slug}`}
-                      value={lines[page.id] ?? page.body}
-                      onChange={(event) => setLines((current) => ({ ...current, [page.id]: event.target.value }))}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className="btn btn-line"
-                    aria-label={`Save the wording for ${page.slug}`}
-                    disabled={saving === `${page.id}:line`}
-                    onClick={() => {
-                      const wording = (lines[page.id] ?? page.body).trim();
-                      if (wording.length < 8) {
-                        setNote("Write the draft in a full sentence.");
-                        return;
-                      }
-                      setSaving(`${page.id}:line`);
-                      setNote("");
-                      void staffFetch<{ page: DeskPage }>(`/api/v1/admin/pages/${encodeURIComponent(page.id)}/body`, {
-                        method: "POST",
-                        body: JSON.stringify({ body: wording }),
-                      })
-                        .then((body) => {
-                          setPages((current) => current.map((item) => (item.id === body.page.id ? body.page : item)));
-                          setLines((current) => ({ ...current, [body.page.id]: body.page.body }));
-                        })
-                        .catch((error: unknown) => setNote(error instanceof Error ? error.message : "The wording was not saved."))
-                        .finally(() => setSaving(""));
-                    }}
-                  >
-                    Save wording
-                  </button>
-                </td>
-                <td>
-                  <p>{page.shown ? "Shown as a draft" : "Hidden"}</p>
-                  <button
-                    type="button"
-                    className="btn btn-line"
-                    aria-label={`${page.shown ? "Hide" : "Show"} ${page.title}`}
-                    disabled={saving === page.id}
-                    onClick={() => setShown(page, !page.shown)}
-                  >
-                    {page.shown ? "Hide draft" : "Show draft"}
-                  </button>
-                </td>
-              </tr>
-            ))
-          )}
-        </tbody>
-      </table>
+                      .catch((error: unknown) =>
+                        setNote(
+                          error instanceof Error ? error.message : "The wording was not saved.",
+                        ),
+                      )
+                      .finally(() => setSaving(""));
+                  }}
+                >
+                  Save wording
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-line"
+                  disabled={saving === page.id}
+                  onClick={() => setShown(page, !page.shown)}
+                >
+                  {page.shown ? "Hide draft" : "Show draft"}
+                </button>
+              </div>
+            </article>
+          );
+        })}
+      </div>
     </AdminChrome>
   );
 }

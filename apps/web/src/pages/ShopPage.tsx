@@ -7,15 +7,9 @@ import { useShopEyebrow } from "@/hooks/useShopEyebrow";
 import { useProducts, useProductsQuery } from "@/hooks/useProducts";
 import { useCategoriesQuery } from "@/hooks/useCategories";
 import { useSeo } from "@/lib/seo";
+import { pickLocalizedField, useLocale, useT } from "@/lib/locale";
 import { ProductCard } from "@/components/ProductCard";
 import type { StoreOutletContext } from "@/layouts/StoreLayout";
-
-const sorts = [
-  { value: "featured", label: "Featured" },
-  { value: "newest", label: "New" },
-  { value: "price-asc", label: "Price, low to high" },
-  { value: "price-desc", label: "Price, high to low" },
-] as const;
 
 function sortProducts(list: Product[], sort: string) {
   const next = [...list];
@@ -27,6 +21,14 @@ function sortProducts(list: Product[], sort: string) {
 }
 
 export function ShopPage({ mode = "all" }: { mode?: "all" | "new" | "collection" | "index" }) {
+  const t = useT();
+  const { locale } = useLocale();
+  const sorts = [
+    { value: "featured", label: t("shop.sortFeatured") },
+    { value: "newest", label: t("shop.sortNewest") },
+    { value: "price-asc", label: t("shop.sortPriceAsc") },
+    { value: "price-desc", label: t("shop.sortPriceDesc") },
+  ] as const;
   const { openQuickView, shopBanner } = useOutletContext<StoreOutletContext>();
   const productsQuery = useProductsQuery();
   const categoriesQuery = useCategoriesQuery();
@@ -41,14 +43,14 @@ export function ShopPage({ mode = "all" }: { mode?: "all" | "new" | "collection"
 
   const title =
     mode === "new"
-      ? "New arrivals"
+      ? t("nav.newArrivals")
       : mode === "index"
-        ? "Collections"
+        ? t("nav.collections")
         : collection
           ? collection.name
-          : "Shop";
+          : t("nav.shop");
 
-  useSeo(`${title} — PERIS`, "Browse the PERIS edit of abayas.");
+  useSeo(`${title} — PERIS`, t("shop.seoDescription"));
 
   const [params, setParams] = useSearchParams();
   const color = params.get("color") ?? "";
@@ -82,7 +84,7 @@ export function ShopPage({ mode = "all" }: { mode?: "all" | "new" | "collection"
     <div style={{ paddingBottom: 80 }}>
       {mode === "all" ? (
         <div className="shop-banner">
-          <img src={shopBanner} alt="The PERIS boutique" />
+          <img src={shopBanner} alt={t("shop.bannerAlt")} />
         </div>
       ) : null}
       <div className="wrap">
@@ -93,8 +95,8 @@ export function ShopPage({ mode = "all" }: { mode?: "all" | "new" | "collection"
           {collection
             ? collection.description
             : mode === "new"
-              ? "The latest pieces to enter the edit."
-              : "The current edit, photographed in the house."}
+              ? t("shop.ledeNew")
+              : t("shop.ledeDefault")}
         </p>
       </header>
       {mode === "index" ? (
@@ -120,14 +122,15 @@ export function ShopPage({ mode = "all" }: { mode?: "all" | "new" | "collection"
         </div>
       ) : mode === "collection" && !collection ? (
         <p>
-          That collection is not in this edit. <Link to="/collections">View collections</Link>
+          {t("shop.collectionMissing")}{" "}
+          <Link to="/collections">{t("shop.viewCollections")}</Link>
         </p>
       ) : (
         <>
           <div className="shop-tools">
-            <div className="shop-filters" role="group" aria-label="Color">
+            <div className="shop-filters" role="group" aria-label={t("variant.color")}>
               <button type="button" aria-pressed={color === ""} onClick={() => setFilter("color", "")}>
-                All colors
+                {t("shop.allColors")}
               </button>
               {colors.map((item) => (
                 <button
@@ -136,12 +139,12 @@ export function ShopPage({ mode = "all" }: { mode?: "all" | "new" | "collection"
                   aria-pressed={color === item.name}
                   onClick={() => setFilter("color", item.name)}
                 >
-                  {item.name}
+                  {pickLocalizedField(locale, item.name, item.nameAr, item.nameRu)}
                 </button>
               ))}
             </div>
             <label className="shop-sort">
-              Sort
+              {t("shop.sort")}
               <select value={sorts.some((item) => item.value === sort) ? sort : "featured"} onChange={(event) => setFilter("sort", event.target.value)}>
                 {sorts.map((item) => (
                   <option key={item.value} value={item.value}>
@@ -152,9 +155,9 @@ export function ShopPage({ mode = "all" }: { mode?: "all" | "new" | "collection"
             </label>
           </div>
           {productsQuery.isPending || categoriesQuery.isPending ? (
-            <p className="shop-empty">Opening the edit.</p>
+            <p className="shop-empty">{t("shop.loading")}</p>
           ) : list.length === 0 ? (
-            <p className="shop-empty">Nothing in this edit matches that selection.</p>
+            <p className="shop-empty">{t("shop.empty")}</p>
           ) : null}
           <div className="product-grid">
             {list.map((product) => (
