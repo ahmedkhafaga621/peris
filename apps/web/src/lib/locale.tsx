@@ -54,7 +54,7 @@ export function pickLocalized(
         ? value?.lineAr?.trim() || ""
         : value?.lineRu?.trim() || "";
   if (!translated) return base;
-  if (usable && !usable(translated) && locale !== "en") {
+  if (usable && !usable(translated)) {
     // Translated copy may not pass English orthography rules; allow non-empty.
     return translated.length >= 1 ? translated : base;
   }
