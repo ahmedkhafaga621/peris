@@ -7,22 +7,41 @@ export type HouseNotice = {
   message: string;
 };
 
-const hoursNotice: HouseNotice[] = [{ id: "boutique-hours", message: site.announcement }];
+const hoursByLocale = {
+  en: site.announcement,
+  ar: "البوتيك مفتوح يومياً من ١٠:٠٠ صباحاً إلى ١٠:٠٠ مساءً",
+  ru: "Бутик открыт ежедневно с 10:00 до 22:00",
+} as const;
+
+function hoursNotice(locale: keyof typeof hoursByLocale): HouseNotice[] {
+  return [{ id: "boutique-hours", message: hoursByLocale[locale] }];
+}
 
 export function useNotices() {
   const { locale } = useLocale();
+  const fallback = hoursNotice(locale);
   const query = useQuery({
     queryKey: ["announcements", locale],
     queryFn: async (): Promise<HouseNotice[]> => {
       const response = await fetch(`/api/v1/announcements?lang=${locale}`);
       if (!response.ok) throw new Error("notices unavailable");
       const body = (await response.json()) as { announcements: HouseNotice[] };
-      return body.announcements;
+      return body.announcements.map((notice) => {
+        if (notice.id !== "boutique-hours") return notice;
+        const message = notice.message?.trim() || "";
+        if (
+          locale !== "en" &&
+          (!message || message === hoursByLocale.en)
+        ) {
+          return { ...notice, message: hoursByLocale[locale] };
+        }
+        return notice;
+      });
     },
-    placeholderData: hoursNotice,
+    placeholderData: fallback,
     retry: 1,
     staleTime: 0,
     refetchOnMount: "always",
   });
-  return query.data ?? hoursNotice;
+  return query.data ?? fallback;
 }

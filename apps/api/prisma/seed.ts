@@ -194,10 +194,10 @@ async function main() {
   });
 
   const commissionFabrics = [
-    ["Crepe", 1, "Light and fluid, with a soft fall.", "/media/hero-3.jpg"],
-    ["Nida", 2, "Firm and smooth, holding a clean line.", "/media/zahra-2.jpg"],
-    ["Silk blend", 3, "A quiet sheen for evening.", "/media/yasmin-2.jpg"],
-    ["Linen blend", 4, "Dry and breathable for the day.", "/media/hero-5.jpg"],
+    ["Crepe", 1, "Light and fluid, with a soft fall.", "/media/fabric-crepe.jpg"],
+    ["Nida", 2, "Firm and smooth, holding a clean line.", "/media/fabric-nida.jpg"],
+    ["Silk blend", 3, "A quiet sheen for evening.", "/media/fabric-silk.jpg"],
+    ["Linen blend", 4, "Dry and breathable for the day.", "/media/fabric-linen.jpg"],
   ] as const;
   for (const [name, sortOrder, description, imageUrl] of commissionFabrics) {
     await prisma.fabric.upsert({

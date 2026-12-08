@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { starterCopyLocales } from "../prisma/starterLocales.js";
 
 export type Locale = "en" | "ar" | "ru";
 
@@ -22,17 +23,48 @@ export function localizedLineSchema(min: number, max: number) {
   });
 }
 
+function coerceJsonObject(value: unknown): Record<string, unknown> | null {
+  let current: unknown = value;
+  if (typeof current === "string") {
+    try {
+      current = JSON.parse(current);
+    } catch {
+      return null;
+    }
+  }
+  if (!current || typeof current !== "object" || Array.isArray(current)) {
+    return null;
+  }
+  return current as Record<string, unknown>;
+}
+
 export function readLocalizedRaw(value: unknown): LocalizedLine | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  if (!("line" in value)) return null;
-  const line = (value as { line?: unknown }).line;
-  if (typeof line !== "string") return null;
-  const lineAr = (value as { lineAr?: unknown }).lineAr;
-  const lineRu = (value as { lineRu?: unknown }).lineRu;
+  const obj = coerceJsonObject(value);
+  if (!obj || typeof obj.line !== "string") return null;
+  const lineAr = obj.lineAr;
+  const lineRu = obj.lineRu;
   return {
-    line: line.trim(),
+    line: obj.line.trim(),
     lineAr: typeof lineAr === "string" ? lineAr.trim() : undefined,
     lineRu: typeof lineRu === "string" ? lineRu.trim() : undefined,
+  };
+}
+
+/** Prefer DB locales; fall back to starter copy when empty or copied English. */
+export function localizedFieldsFromSetting(
+  key: string,
+  raw: unknown,
+): { lineAr?: string; lineRu?: string } {
+  const parsed = readLocalizedRaw(raw);
+  const line = parsed?.line?.trim() || "";
+  let lineAr = parsed?.lineAr?.trim() || "";
+  let lineRu = parsed?.lineRu?.trim() || "";
+  if (lineAr && line && lineAr === line) lineAr = "";
+  if (lineRu && line && lineRu === line) lineRu = "";
+  const starter = starterCopyLocales[key];
+  return {
+    lineAr: lineAr || starter?.lineAr,
+    lineRu: lineRu || starter?.lineRu,
   };
 }
 
@@ -40,13 +72,20 @@ export function presentLocalizedLine(
   value: unknown,
   fallback: string,
   usable: (line: string) => boolean,
+  key?: string,
 ): LocalizedLine {
   const raw = readLocalizedRaw(value);
   const english = raw && usable(raw.line) ? raw.line : fallback;
+  const locales = key
+    ? localizedFieldsFromSetting(key, value)
+    : {
+        lineAr: raw?.lineAr || undefined,
+        lineRu: raw?.lineRu || undefined,
+      };
   return {
     line: english,
-    lineAr: raw?.lineAr || undefined,
-    lineRu: raw?.lineRu || undefined,
+    lineAr: locales.lineAr,
+    lineRu: locales.lineRu,
   };
 }
 

@@ -1,9 +1,26 @@
 import { useQuery } from "@tanstack/react-query";
+import { siteLineLocales } from "@/data/siteLineLocales";
 import {
   pickLocalized,
   useLocale,
   type LocalizedLine,
 } from "@/lib/locale";
+
+function withStarterLocales(
+  key: string,
+  line: string,
+  lineAr?: string,
+  lineRu?: string,
+): LocalizedLine {
+  const starter = siteLineLocales[key];
+  const ar = lineAr?.trim() || "";
+  const ru = lineRu?.trim() || "";
+  return {
+    line,
+    lineAr: ar && ar !== line ? ar : starter?.lineAr,
+    lineRu: ru && ru !== line ? ru : starter?.lineRu,
+  };
+}
 
 export function useSiteLine(
   key: string,
@@ -11,6 +28,7 @@ export function useSiteLine(
   usable: (line: string) => boolean,
 ) {
   const { locale } = useLocale();
+  const starter = withStarterLocales(key, fallback);
   const query = useQuery({
     queryKey: ["site-line", key],
     queryFn: async (): Promise<LocalizedLine> => {
@@ -18,18 +36,19 @@ export function useSiteLine(
       if (!response.ok) throw new Error(`${key} unavailable`);
       const body = (await response.json()) as LocalizedLine;
       const line = body.line?.trim() ?? "";
-      return {
-        line: usable(line) ? line : fallback,
-        lineAr: body.lineAr?.trim() || undefined,
-        lineRu: body.lineRu?.trim() || undefined,
-      };
+      return withStarterLocales(
+        key,
+        usable(line) ? line : fallback,
+        body.lineAr,
+        body.lineRu,
+      );
     },
-    // English-only placeholders flash EN on AR/RU before the API answers.
-    placeholderData: locale === "en" ? { line: fallback } : undefined,
+    // Prefer starter AR/RU immediately so locale switch never flashes English.
+    placeholderData: starter,
     retry: 1,
     staleTime: 60_000,
     refetchOnMount: "always",
   });
-  if (locale !== "en" && !query.data) return "";
-  return pickLocalized(query.data, locale, fallback, usable);
+  const data = query.data ?? (query.isError ? starter : starter);
+  return pickLocalized(data, locale, fallback, usable);
 }

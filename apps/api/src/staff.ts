@@ -12,6 +12,7 @@ import { readCookie } from "./session.js";
 import {
   mergeLocalizedValue,
   presentLocalizedLine,
+  localizedFieldsFromSetting,
   localizedLineSchema,
   parseLocale,
 } from "./i18n.js";
@@ -2166,25 +2167,30 @@ export async function publicPage(slug: string, locale: "en" | "ar" | "ru" = "en"
   if (!page) page = await ensureHousePolicy(slug);
   if (!page || page.status === "DRAFT")
     throw new HttpError(404, "This page is not in the house.");
+  const starter = starterPolicyLocales[slug];
+  const titleAr = page.titleAr?.trim() || starter?.titleAr || "";
+  const bodyAr = page.bodyAr?.trim() || starter?.bodyAr || "";
+  const titleRu = page.titleRu?.trim() || starter?.titleRu || "";
+  const bodyRu = page.bodyRu?.trim() || starter?.bodyRu || "";
   const title =
     locale === "ar"
-      ? page.titleAr?.trim() || page.title
+      ? titleAr || page.title
       : locale === "ru"
-        ? page.titleRu?.trim() || page.title
+        ? titleRu || page.title
         : page.title;
   const body =
     locale === "ar"
-      ? page.bodyAr?.trim() || page.body
+      ? bodyAr || page.body
       : locale === "ru"
-        ? page.bodyRu?.trim() || page.body
+        ? bodyRu || page.body
         : page.body;
   return {
     title,
     body,
-    titleAr: page.titleAr || "",
-    bodyAr: page.bodyAr || "",
-    titleRu: page.titleRu || "",
-    bodyRu: page.bodyRu || "",
+    titleAr,
+    bodyAr,
+    titleRu,
+    bodyRu,
   };
 }
 
@@ -2381,16 +2387,7 @@ export async function publicHours() {
   });
   const raw = setting?.value;
   const line = readHours(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("hours", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -2460,16 +2457,7 @@ export async function publicAddress() {
   });
   const raw = setting?.value;
   const line = readAddress(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("address", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -2545,16 +2533,7 @@ export async function publicPhone() {
   });
   const raw = setting?.value;
   const line = readPhone(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("phone", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -2643,16 +2622,7 @@ export async function publicInstagram() {
   });
   const raw = setting?.value;
   const line = readInstagram(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("instagram", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -2738,16 +2708,7 @@ export async function publicFacebook() {
   });
   const raw = setting?.value;
   const line = readFacebook(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("facebook", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -2835,16 +2796,7 @@ export async function publicMaps() {
   });
   const raw = setting?.value;
   const line = readMaps(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("maps", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -2919,16 +2871,7 @@ export async function publicParent() {
   });
   const raw = setting?.value;
   const line = readParent(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("parent", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -3010,16 +2953,7 @@ export async function publicStory() {
   });
   const raw = setting?.value;
   const line = readStory(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("story", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -3101,16 +3035,7 @@ export async function publicWelcome() {
   });
   const raw = setting?.value;
   const line = readWelcome(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("welcome", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -3189,16 +3114,7 @@ export async function publicHero() {
   });
   const raw = setting?.value;
   const line = readHero(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("hero", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -3280,16 +3196,7 @@ export async function publicIntro() {
   });
   const raw = setting?.value;
   const line = readIntro(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("intro", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -3368,16 +3275,7 @@ export async function publicHeading() {
   });
   const raw = setting?.value;
   const line = readHeading(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("heading", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -3456,16 +3354,7 @@ export async function publicFitting() {
   });
   const raw = setting?.value;
   const line = readFitting(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("fitting", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -3544,16 +3433,7 @@ export async function publicTailoring() {
   });
   const raw = setting?.value;
   const line = readTailoring(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("tailoring", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -3635,16 +3515,7 @@ export async function publicPrecision() {
   });
   const raw = setting?.value;
   const line = readPrecision(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("precision", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -3723,16 +3594,7 @@ export async function publicPremium() {
   });
   const raw = setting?.value;
   const line = readPremium(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("premium", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -3814,16 +3676,7 @@ export async function publicHandpick() {
   });
   const raw = setting?.value;
   const line = readHandpick(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("handpick", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -3902,16 +3755,7 @@ export async function publicCraftsmanship() {
   });
   const raw = setting?.value;
   const line = readCraftsmanship(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("craftsmanship", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -3993,16 +3837,7 @@ export async function publicDetail() {
   });
   const raw = setting?.value;
   const line = readDetail(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("detail", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -4081,16 +3916,7 @@ export async function publicSample() {
   });
   const raw = setting?.value;
   const line = readSample(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("sample", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -4172,16 +3998,7 @@ export async function publicHem() {
   });
   const raw = setting?.value;
   const line = readHem(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("hem", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -4262,16 +4079,7 @@ export async function publicSketch() {
   });
   const raw = setting?.value;
   const line = readSketch(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("sketch", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -4353,16 +4161,7 @@ export async function publicDay() {
   });
   const raw = setting?.value;
   const line = readDay(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("day", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -4440,16 +4239,7 @@ export async function publicNotes() {
   });
   const raw = setting?.value;
   const line = readNotes(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("notes", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -4531,16 +4321,7 @@ export async function publicList() {
   });
   const raw = setting?.value;
   const line = readList(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("list", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -4622,16 +4403,7 @@ export async function publicFooter() {
   });
   const raw = setting?.value;
   const line = readFooter(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("footer", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -4710,16 +4482,7 @@ export async function publicWays() {
   });
   const raw = setting?.value;
   const line = readWays(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("ways", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -4798,16 +4561,7 @@ export async function publicPieces() {
   });
   const raw = setting?.value;
   const line = readPieces(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("pieces", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -4887,16 +4641,7 @@ export async function publicFollow() {
   });
   const raw = setting?.value;
   const line = readFollow(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("follow", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -4976,16 +4721,7 @@ export async function publicCity() {
   });
   const raw = setting?.value;
   const line = readCity(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("city", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -5065,16 +4801,7 @@ export async function publicCollect() {
   });
   const raw = setting?.value;
   const line = readCollect(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("collect", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -5154,16 +4881,7 @@ export async function publicCommission() {
   });
   const raw = setting?.value;
   const line = readCommission(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("commission", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -5243,16 +4961,7 @@ export async function publicSellers() {
   });
   const raw = setting?.value;
   const line = readSellers(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("sellers", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -5332,16 +5041,7 @@ export async function publicDebut() {
   });
   const raw = setting?.value;
   const line = readDebut(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("debut", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -5421,16 +5121,7 @@ export async function publicAbode() {
   });
   const raw = setting?.value;
   const line = readAbode(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("abode", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -5510,16 +5201,7 @@ export async function publicWhy() {
   });
   const raw = setting?.value;
   const line = readWhy(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("why", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -5599,16 +5281,7 @@ export async function publicSocial() {
   });
   const raw = setting?.value;
   const line = readSocial(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("social", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -5688,16 +5361,7 @@ export async function publicTestimonials() {
   });
   const raw = setting?.value;
   const line = readTestimonials(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("testimonials", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -5777,16 +5441,7 @@ export async function publicCorrespondence() {
   });
   const raw = setting?.value;
   const line = readCorrespondence(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("correspondence", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -5866,16 +5521,7 @@ export async function publicReviewNote() {
   });
   const raw = setting?.value;
   const line = readReviewNote(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("reviewnote", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -5955,16 +5601,7 @@ export async function publicBeginCta() {
   });
   const raw = setting?.value;
   const line = readBeginCta(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("begincta", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -6044,16 +5681,7 @@ export async function publicViewEdit() {
   });
   const raw = setting?.value;
   const line = readViewEdit(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("viewedit", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -6133,16 +5761,7 @@ export async function publicViewPiece() {
   });
   const raw = setting?.value;
   const line = readViewPiece(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("viewpiece", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -6222,16 +5841,7 @@ export async function publicReadStory() {
   });
   const raw = setting?.value;
   const line = readReadStory(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("readstory", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -6311,16 +5921,7 @@ export async function publicEmailLabel() {
   });
   const raw = setting?.value;
   const line = readEmailLabel(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("emaillabel", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -6400,16 +6001,7 @@ export async function publicSubscribeButton() {
   });
   const raw = setting?.value;
   const line = readSubscribeButton(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("subscribebtn", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -6490,16 +6082,7 @@ export async function publicListMessage() {
   });
   const raw = setting?.value;
   const line = readListMessage(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("listmsg", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -6580,16 +6163,7 @@ export async function publicEmailError() {
   });
   const raw = setting?.value;
   const line = readEmailError(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("emailerr", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -6669,16 +6243,7 @@ export async function publicNewsHeading() {
   });
   const raw = setting?.value;
   const line = readNewsHeading(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("footnews", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -6758,16 +6323,7 @@ export async function publicFootEmail() {
   });
   const raw = setting?.value;
   const line = readFootEmail(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("footemail", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -6847,16 +6403,7 @@ export async function publicFootSub() {
   });
   const raw = setting?.value;
   const line = readFootSub(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("footsub", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -6937,16 +6484,7 @@ export async function publicFootList() {
   });
   const raw = setting?.value;
   const line = readFootList(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("footlist", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -7027,16 +6565,7 @@ export async function publicFootError() {
   });
   const raw = setting?.value;
   const line = readFootError(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("footerr", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -7116,16 +6645,7 @@ export async function publicFootQuick() {
   });
   const raw = setting?.value;
   const line = readFootQuick(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("footquick", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -7205,16 +6725,7 @@ export async function publicFootSupport() {
   });
   const raw = setting?.value;
   const line = readFootSupport(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("footsupport", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -7294,16 +6805,7 @@ export async function publicFootBoutique() {
   });
   const raw = setting?.value;
   const line = readFootBoutique(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("footboutique", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -7477,16 +6979,7 @@ export async function publicContactEyebrow() {
   });
   const raw = setting?.value;
   const line = readContactEyebrow(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("contacteyebrow", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -7566,16 +7059,7 @@ export async function publicShopEyebrow() {
   });
   const raw = setting?.value;
   const line = readShopEyebrow(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("shopeyebrow", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -7655,16 +7139,7 @@ export async function publicAppointmentEyebrow() {
   });
   const raw = setting?.value;
   const line = readAppointmentEyebrow(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("appointmenteyebrow", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -7747,16 +7222,7 @@ export async function publicBespokeEyebrow() {
   });
   const raw = setting?.value;
   const line = readBespokeEyebrow(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("bespokeeyebrow", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -7836,16 +7302,7 @@ export async function publicPolicyEyebrow() {
   });
   const raw = setting?.value;
   const line = readPolicyEyebrow(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("policyeyebrow", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -7925,16 +7382,7 @@ export async function publicFaqEyebrow() {
   });
   const raw = setting?.value;
   const line = readFaqEyebrow(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("faqeyebrow", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -8014,16 +7462,7 @@ export async function publicSizeGuideEyebrow() {
   });
   const raw = setting?.value;
   const line = readSizeGuideEyebrow(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("sizeguideeyebrow", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -8103,16 +7542,7 @@ export async function publicTrackEyebrow() {
   });
   const raw = setting?.value;
   const line = readTrackEyebrow(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("trackeyebrow", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -8192,16 +7622,7 @@ export async function publicNotFoundEyebrow() {
   });
   const raw = setting?.value;
   const line = readNotFoundEyebrow(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("notfoundeyebrow", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -8281,16 +7702,7 @@ export async function publicMaintenanceEyebrow() {
   });
   const raw = setting?.value;
   const line = readMaintenanceEyebrow(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("maintenanceeyebrow", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -8370,16 +7782,7 @@ export async function publicSkuLabel() {
   });
   const raw = setting?.value;
   const line = readSkuLabel(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("skulabel", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -8459,16 +7862,7 @@ export async function publicCheckoutEyebrow() {
   });
   const raw = setting?.value;
   const line = readCheckoutEyebrow(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("checkouteyebrow", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -8550,16 +7944,7 @@ export async function publicConfirmationEyebrow() {
   });
   const raw = setting?.value;
   const line = readConfirmationEyebrow(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("confirmationeyebrow", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -8642,16 +8027,7 @@ export async function publicBagEyebrow() {
   });
   const raw = setting?.value;
   const line = readBagEyebrow(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("bageyebrow", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -8731,16 +8107,7 @@ export async function publicSummaryEyebrow() {
   });
   const raw = setting?.value;
   const line = readSummaryEyebrow(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("summaryeyebrow", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -8824,16 +8191,7 @@ export async function publicPolicyBanner() {
   });
   const raw = setting?.value;
   const line = readPolicyBanner(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("policybanner", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -8913,16 +8271,7 @@ export async function publicAccountEyebrow() {
   });
   const raw = setting?.value;
   const line = readAccountEyebrow(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("accounteyebrow", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -9002,16 +8351,7 @@ export async function publicWishlistEyebrow() {
   });
   const raw = setting?.value;
   const line = readWishlistEyebrow(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("wishlisteyebrow", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -9091,16 +8431,7 @@ export async function publicSearchEyebrow() {
   });
   const raw = setting?.value;
   const line = readSearchEyebrow(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("searcheyebrow", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -9181,16 +8512,7 @@ export async function publicWhatsAppPrefill() {
   });
   const raw = setting?.value;
   const line = readWhatsAppPrefill(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("whatsappprefill", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -9274,16 +8596,7 @@ export async function publicSizeGuideBanner() {
   });
   const raw = setting?.value;
   const line = readSizeGuideBanner(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("sizeguidebanner", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -9367,16 +8680,7 @@ export async function publicHeroAlt() {
   });
   const raw = setting?.value;
   const line = readHeroAlt(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("heroalt", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -9457,16 +8761,7 @@ export async function publicStoryAlt() {
   });
   const raw = setting?.value;
   const line = readStoryAlt(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("storyalt", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -9546,16 +8841,7 @@ export async function publicAboutAlt() {
   });
   const raw = setting?.value;
   const line = readAboutAlt(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("aboutalt", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -9636,16 +8922,7 @@ export async function publicAppointmentPrefill() {
   });
   const raw = setting?.value;
   const line = readAppointmentPrefill(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("appointmentprefill", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -9728,16 +9005,7 @@ export async function publicSearchIcon() {
   });
   const raw = setting?.value;
   const line = readSearchIcon(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("searchicon", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -9817,16 +9085,7 @@ export async function publicSearchHouse() {
   });
   const raw = setting?.value;
   const line = readSearchHouse(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("searchhouse", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -9906,16 +9165,7 @@ export async function publicSearchPieces() {
   });
   const raw = setting?.value;
   const line = readSearchPieces(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("searchpieces", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -9995,16 +9245,7 @@ export async function publicSearchSubmit() {
   });
   const raw = setting?.value;
   const line = readSearchSubmit(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("searchsubmit", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -10084,16 +9325,7 @@ export async function publicOrderNow() {
   });
   const raw = setting?.value;
   const line = readOrderNow(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("ordernow", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -10174,16 +9406,7 @@ export async function publicOrderPrefill() {
   });
   const raw = setting?.value;
   const line = readOrderPrefill(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("orderprefill", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -10264,16 +9487,7 @@ export async function publicBespokePrefill() {
   });
   const raw = setting?.value;
   const line = readBespokePrefill(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("bespokeprefill", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -10354,16 +9568,7 @@ export async function publicOrderHelpPrefill() {
   });
   const raw = setting?.value;
   const line = readOrderHelpPrefill(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("orderhelpprefill", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -10447,16 +9652,7 @@ export async function publicProductPrefill() {
   });
   const raw = setting?.value;
   const line = readProductPrefill(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("productprefill", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -10536,16 +9732,7 @@ export async function publicCheckoutPrefill() {
   });
   const raw = setting?.value;
   const line = readCheckoutPrefill(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("checkoutprefill", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -10627,16 +9814,7 @@ export async function publicBespokeSendPrefill() {
   });
   const raw = setting?.value;
   const line = readBespokeSendPrefill(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("bespokesendprefill", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -10719,16 +9897,7 @@ export async function publicSendWhatsApp() {
   });
   const raw = setting?.value;
   const line = readSendWhatsApp(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("sendwhatsapp", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -10808,16 +9977,7 @@ export async function publicAskPiece() {
   });
   const raw = setting?.value;
   const line = readAskPiece(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("askpiece", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -10897,16 +10057,7 @@ export async function publicTellBoutique() {
   });
   const raw = setting?.value;
   const line = readTellBoutique(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("tellboutique", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -10986,16 +10137,7 @@ export async function publicWaBoutique() {
   });
   const raw = setting?.value;
   const line = readWaBoutique(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("waboutique", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -11075,16 +10217,7 @@ export async function publicChatCta() {
   });
   const raw = setting?.value;
   const line = readChatCta(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("chatcta", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -11164,16 +10297,7 @@ export async function publicExploreCta() {
   });
   const raw = setting?.value;
   const line = readExploreCta(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("explorecta", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -11253,16 +10377,7 @@ export async function publicFittingRoom() {
   });
   const raw = setting?.value;
   const line = readFittingRoom(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("fittingroom", raw);
   return { line, lineAr, lineRu };
 }
 
@@ -11342,16 +10457,7 @@ export async function publicInstagramLink() {
   });
   const raw = setting?.value;
   const line = readInstagramLink(raw);
-  const lineAr =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineAr" in raw &&
-    typeof (raw as { lineAr?: unknown }).lineAr === "string"
-      ? (raw as { lineAr: string }).lineAr.trim() || undefined
-      : undefined;
-  const lineRu =
-    raw && typeof raw === "object" && !Array.isArray(raw) && "lineRu" in raw &&
-    typeof (raw as { lineRu?: unknown }).lineRu === "string"
-      ? (raw as { lineRu: string }).lineRu.trim() || undefined
-      : undefined;
+  const { lineAr, lineRu } = localizedFieldsFromSetting("instagramlink", raw);
   return { line, lineAr, lineRu };
 }
 

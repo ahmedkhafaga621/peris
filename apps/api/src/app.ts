@@ -1410,22 +1410,38 @@ export function createApp() {
     try {
       const { parseLocale } = await import("./i18n.js");
       const locale = parseLocale(req.query.lang);
+      const hoursAr = "البوتيك مفتوح يومياً من ١٠:٠٠ صباحاً إلى ١٠:٠٠ مساءً";
+      const hoursRu = "Бутик открыт ежедневно с 10:00 до 22:00";
       const rows = await prisma.announcement.findMany({
         where: { isActive: true },
         orderBy: { id: "asc" },
       });
       res.json({
-        announcements: rows.map((row) => ({
-          id: row.id,
-          message:
-            locale === "ar"
-              ? row.messageAr?.trim() || row.message
-              : locale === "ru"
-                ? row.messageRu?.trim() || row.message
-                : row.message,
-          messageAr: row.messageAr || "",
-          messageRu: row.messageRu || "",
-        })),
+        announcements: rows.map((row) => {
+          const messageAr =
+            row.messageAr?.trim() && row.messageAr.trim() !== row.message
+              ? row.messageAr.trim()
+              : row.id === "boutique-hours"
+                ? hoursAr
+                : "";
+          const messageRu =
+            row.messageRu?.trim() && row.messageRu.trim() !== row.message
+              ? row.messageRu.trim()
+              : row.id === "boutique-hours"
+                ? hoursRu
+                : "";
+          return {
+            id: row.id,
+            message:
+              locale === "ar"
+                ? messageAr || row.message
+                : locale === "ru"
+                  ? messageRu || row.message
+                  : row.message,
+            messageAr,
+            messageRu,
+          };
+        }),
       });
     } catch (error) {
       next(error);
@@ -1458,11 +1474,27 @@ export function createApp() {
 
   app.get("/api/v1/categories", async (_req, res, next) => {
     try {
+      const { starterCategoryLocales } = await import(
+        "../prisma/starterLocales.js"
+      );
       const categories = await prisma.category.findMany({
         where: { isPublished: true },
         orderBy: { sortOrder: "asc" },
       });
-      res.json({ categories });
+      res.json({
+        categories: categories.map((category) => {
+          const starter = starterCategoryLocales[category.slug];
+          return {
+            ...category,
+            nameAr: category.nameAr || starter?.nameAr || null,
+            nameRu: category.nameRu || starter?.nameRu || null,
+            descriptionAr:
+              category.descriptionAr || starter?.descriptionAr || null,
+            descriptionRu:
+              category.descriptionRu || starter?.descriptionRu || null,
+          };
+        }),
+      });
     } catch (error) {
       next(error);
     }
@@ -4883,7 +4915,12 @@ async function listProducts() {
     orderBy: { createdAt: "asc" },
   });
 
+  const { starterColorLocales, starterProductLocales } = await import(
+    "../prisma/starterLocales.js"
+  );
+
   return rows.map((product) => {
+    const starter = starterProductLocales[product.slug];
     const shown = product.variants.filter(
       (variant) => variant.size.isActive && variant.color.isActive,
     );
@@ -4893,11 +4930,12 @@ async function listProducts() {
     >();
     const sizes = new Map<string, number>();
     for (const variant of shown) {
+      const colorStarter = starterColorLocales[variant.color.name];
       colors.set(variant.color.id, {
         id: variant.color.id,
         name: variant.color.name,
-        nameAr: variant.color.nameAr || undefined,
-        nameRu: variant.color.nameRu || undefined,
+        nameAr: variant.color.nameAr || colorStarter?.nameAr || undefined,
+        nameRu: variant.color.nameRu || colorStarter?.nameRu || undefined,
         hex: variant.color.hex,
       });
       sizes.set(variant.size.code, variant.size.sortOrder);
@@ -4907,15 +4945,15 @@ async function listProducts() {
       slug: product.slug,
       sku: product.styleCode,
       name: product.name,
-      nameAr: product.nameAr || undefined,
-      nameRu: product.nameRu || undefined,
+      nameAr: product.nameAr || starter?.nameAr || undefined,
+      nameRu: product.nameRu || starter?.nameRu || undefined,
       priceFils: product.quoteRequired ? null : product.basePriceFils,
       compareAtFils: product.compareAtFils ?? undefined,
       collection: product.categories[0]?.category.slug ?? "casual-elegance",
       fabric: product.fabricDetails,
       description: product.description,
-      descriptionAr: product.descriptionAr || undefined,
-      descriptionRu: product.descriptionRu || undefined,
+      descriptionAr: product.descriptionAr || starter?.descriptionAr || undefined,
+      descriptionRu: product.descriptionRu || starter?.descriptionRu || undefined,
       colors: [...colors.values()],
       sizes: [...sizes.entries()]
         .sort((a, b) => a[1] - b[1])
