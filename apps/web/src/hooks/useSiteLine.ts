@@ -1,5 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { siteLineLocales } from "@/data/siteLineLocales";
+import {
+  literalSiteLineAr,
+  literalSiteLineRu,
+  siteLineLocales,
+} from "@/data/siteLineLocales";
 import {
   pickLocalized,
   useLocale,
@@ -17,8 +21,10 @@ function withStarterLocales(
   const ru = lineRu?.trim() || "";
   return {
     line,
-    lineAr: ar && ar !== line ? ar : starter?.lineAr,
-    lineRu: ru && ru !== line ? ru : starter?.lineRu,
+    lineAr:
+      ar && ar !== line && !literalSiteLineAr.has(ar) ? ar : starter?.lineAr,
+    lineRu:
+      ru && ru !== line && !literalSiteLineRu.has(ru) ? ru : starter?.lineRu,
   };
 }
 

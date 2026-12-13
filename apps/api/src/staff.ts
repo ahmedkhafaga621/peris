@@ -3090,7 +3090,9 @@ function usableHero(line: string) {
   return (
     line.length >= 12 &&
     line.length <= 80 &&
-    /^\S[\s\S]*\.$/.test(line)
+    /^\S/.test(line) &&
+    /[.!?]$/.test(line) &&
+    !/[\r\n]/.test(line)
   );
 }
 
@@ -3134,17 +3136,22 @@ export async function updateStaffHero(req: Request, res: Response) {
   const actor = await requireStaff(req, res, "content.write");
   if (!actor) return null;
   const input = heroSchema.parse(req.body);
-  if (!usableHero(input.line))
-    throw new HttpError(400, "Write the homepage line.");
   const current = await publicHero();
+  const englishChanged = input.line !== current.line;
+  if (englishChanged && !usableHero(input.line))
+    throw new HttpError(
+      400,
+      "English homepage line needs 12–80 characters and must end with . ! or ?",
+    );
+  const line = usableHero(input.line) ? input.line : current.line;
   if (
-    current.line === input.line &&
-    (input.lineAr === undefined || (current.lineAr || '') === (input.lineAr || '').trim()) &&
-    (input.lineRu === undefined || (current.lineRu || '') === (input.lineRu || '').trim())
+    line === current.line &&
+    (input.lineAr === undefined || (current.lineAr || "") === (input.lineAr || "").trim()) &&
+    (input.lineRu === undefined || (current.lineRu || "") === (input.lineRu || "").trim())
   )
     return current;
-    const existing = await prisma.storeSetting.findUnique({ where: { key: "hero" } });
-  const value = mergeLocalizedValue(existing?.value, input);
+  const existing = await prisma.storeSetting.findUnique({ where: { key: "hero" } });
+  const value = mergeLocalizedValue(existing?.value, { ...input, line });
   await prisma.storeSetting.upsert({
     where: { key: "hero" },
     update: { value },
@@ -5094,7 +5101,7 @@ const houseAbode = "The house";
 
 function usableAbode(line: string) {
   return (
-    line.length >= 8 &&
+    line.length >= 2 &&
     line.length <= 80 &&
     /^\S[\s\S]*\S$/.test(line) &&
     !/[\r\n]/.test(line)
@@ -5132,7 +5139,7 @@ export async function staffAbode(req: Request, res: Response) {
 }
 
 const abodeSchema = z.object({
-  line: z.string().trim().min(8).max(80),
+  line: z.string().trim().min(2).max(80),
   lineAr: z.string().trim().max(80).optional().or(z.literal("")),
   lineRu: z.string().trim().max(80).optional().or(z.literal("")),
 });

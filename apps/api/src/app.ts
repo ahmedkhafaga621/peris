@@ -4890,8 +4890,18 @@ function deskZodMessage(error: z.ZodError) {
     return "Choose a color for the photograph, or leave it shared.";
   if (path.startsWith("colorNames"))
     return "Choose at least one color on the desk.";
-  if (issue.code === "too_small" && issue.type === "string")
+  if (issue.code === "too_small" && issue.type === "string") {
+    if (path === "line") return "Enter a longer English line.";
+    if (path === "lineAr") return "Arabic is too short for this field.";
+    if (path === "lineRu") return "Russian is too short for this field.";
     return `Enter a longer value for ${path || "this field"}.`;
+  }
+  if (issue.code === "too_big" && issue.type === "string") {
+    if (path === "line") return "Shorten the English line.";
+    if (path === "lineAr") return "Shorten the Arabic line.";
+    if (path === "lineRu") return "Shorten the Russian line.";
+    return `Shorten ${path || "this field"}.`;
+  }
   if (issue.code === "invalid_string")
     return `Check the format of ${path || "this field"}.`;
   return issue.message || "Check the form and try again.";

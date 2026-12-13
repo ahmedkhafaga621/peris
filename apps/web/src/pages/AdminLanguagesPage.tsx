@@ -104,7 +104,8 @@ export function AdminLanguagesPage() {
                 disabled={saving === key}
                 onClick={() => {
                   const next = entries[key];
-                  if (!next?.line.trim()) {
+                  const line = next?.line.trim() ?? "";
+                  if (!line) {
                     setNote(`Write the English line for ${label}.`);
                     return;
                   }
@@ -113,7 +114,7 @@ export function AdminLanguagesPage() {
                   void staffFetch<LineBody>(`/api/v1/admin/${key}`, {
                     method: "POST",
                     body: JSON.stringify({
-                      line: next.line.trim(),
+                      line,
                       lineAr: next.lineAr.trim(),
                       lineRu: next.lineRu.trim(),
                     }),
@@ -127,9 +128,14 @@ export function AdminLanguagesPage() {
                           lineRu: body.lineRu || "",
                         },
                       }));
+                      setNote(`${label} saved.`);
                     })
                     .catch((error: unknown) =>
-                      setNote(error instanceof Error ? error.message : `${label} was not saved.`),
+                      setNote(
+                        error instanceof Error
+                          ? error.message
+                          : `${label} was not saved.`,
+                      ),
                     )
                     .finally(() => setSaving(""));
                 }}

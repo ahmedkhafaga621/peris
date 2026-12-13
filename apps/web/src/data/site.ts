@@ -167,7 +167,13 @@ export function usableWelcome(line: string) {
 }
 
 export function usableHero(line: string) {
-  return line.length >= 12 && line.length <= 80 && /^\S[\s\S]*\.$/.test(line);
+  return (
+    line.length >= 12 &&
+    line.length <= 80 &&
+    /^\S/.test(line) &&
+    /[.!?]$/.test(line) &&
+    !/[\r\n]/.test(line)
+  );
 }
 
 export function usableIntro(line: string) {
@@ -451,7 +457,7 @@ export function usableDebut(line: string) {
 }
 
 export function usableAbode(line: string) {
-  return line.length >= 8 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
+  return line.length >= 2 && line.length <= 80 && /^\S[\s\S]*\S$/.test(line) && !/[\r\n]/.test(line);
 }
 
 export function usableWhy(line: string) {
