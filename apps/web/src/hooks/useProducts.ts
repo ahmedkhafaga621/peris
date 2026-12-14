@@ -35,10 +35,10 @@ export function useProductsQuery() {
   return useQuery({
     queryKey: ["products"],
     queryFn: fetchProducts,
-    placeholderData: houseProducts,
+    // No hardcoded placeholder — that painted the house catalog first, then
+    // swapped to the live API and made the homepage look like it loaded twice.
     retry: 1,
-    staleTime: 30_000,
-    refetchOnMount: "always",
+    staleTime: 60_000,
   });
 }
 
@@ -46,5 +46,10 @@ export function useProducts() {
   const query = useProductsQuery();
   if (query.data) return query.data;
   if (query.isError) return houseProducts;
-  return houseProducts;
+  return [];
+}
+
+export function useProductsLoading() {
+  const query = useProductsQuery();
+  return query.isPending && !query.data;
 }

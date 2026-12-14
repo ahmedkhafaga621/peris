@@ -77,7 +77,9 @@ export function StoreLayout() {
     return () => {
       active = false;
     };
-  }, [location.pathname]);
+    // Load once per session — refetching on every route change re-applied
+    // settings and made the shell look like it reloaded.
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;

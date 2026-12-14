@@ -71,17 +71,17 @@ export function useCategoriesQuery() {
   return useQuery({
     queryKey: ["categories"],
     queryFn: fetchCategories,
-    placeholderData: houseCollections,
+    // Avoid flashing house collection visuals before the live API answers.
     retry: 1,
-    staleTime: 0,
-    refetchOnMount: "always",
+    staleTime: 60_000,
   });
 }
 
 export function useCategories() {
   const { locale } = useLocale();
   const query = useCategoriesQuery();
-  const rows = query.data ?? (query.isError ? houseCollections : houseCollections);
+  const rows =
+    query.data ?? (query.isError ? houseCollections : []);
   return rows.map((collection) => ({
     ...collection,
     name: pickLocalizedField(

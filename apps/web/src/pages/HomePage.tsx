@@ -385,9 +385,10 @@ export function HomePage() {
               alt={storyAlt}
               className="home-story__img home-story__img--main"
             />
-            {featuredNew ? (
-              <img
+            {featuredNew?.images[0] ? (
+              <MediaImg
                 src={featuredNew.images[0].src}
+                fallback="/media/zahra-1.jpg"
                 alt={featuredNew.images[0].alt}
                 className="home-story__img home-story__img--offset"
                 style={{ objectPosition: featuredNew.images[0].position }}
