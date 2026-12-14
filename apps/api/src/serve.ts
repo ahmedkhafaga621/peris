@@ -169,13 +169,13 @@ if (mysqlUrl) {
   await import("./index.js");
   if (!process.env.PERIS_DATABASE_ERROR) {
     try {
+      // Schema only — do not wipe or rewrite live catalog/images on redeploy.
       runNode(packageFile("prisma", "build/index.js"), [
         "db",
         "push",
         "--schema",
         "prisma/schema.mysql.prisma",
         "--skip-generate",
-        "--accept-data-loss",
       ]);
       const generated = (await import(
         pathToFileURL(path.join(root, "src", "generated", "mysql", "index.js")).href
@@ -186,6 +186,7 @@ if (mysqlUrl) {
           probe.category.count(),
           probe.cmsPage.count(),
         ]);
+        // First boot only: empty DB gets seed. Existing production is left alone.
         if (categories === 0 || pages === 0) {
           console.log(
             categories === 0
@@ -202,25 +203,25 @@ if (mysqlUrl) {
               message.slice(0, 300),
             );
           }
+          try {
+            runNode(packageFile("tsx", "dist/cli.mjs"), [
+              "prisma/publishHouse.ts",
+            ]);
+          } catch (error) {
+            const message =
+              error instanceof Error ? error.message : "Publish failed.";
+            console.error(
+              "publishHouse did not finish. Continuing boot.",
+              message.slice(0, 300),
+            );
+          }
+        } else {
+          console.log(
+            "Production catalog present. Skipping seed, publishHouse, and upload heal.",
+          );
         }
       } finally {
         await probe.$disconnect();
-      }
-      for (const script of [
-        "prisma/publishHouse.ts",
-        "prisma/applyStarterLocales.ts",
-        "prisma/healMissingUploads.ts",
-      ] as const) {
-        try {
-          runNode(packageFile("tsx", "dist/cli.mjs"), [script]);
-        } catch (error) {
-          const message =
-            error instanceof Error ? error.message : "Boot script failed.";
-          console.error(
-            `${script} did not finish. Continuing boot.`,
-            message.slice(0, 300),
-          );
-        }
       }
       delete process.env.PERIS_DATABASE_ERROR;
     } catch (error) {
@@ -280,6 +281,7 @@ try {
       probe.category.count(),
       probe.cmsPage.count(),
     ]);
+    // First boot only. Existing data is never rewritten or healed away.
     if (categories === 0 || pages === 0) {
       console.log(
         categories === 0
@@ -287,19 +289,15 @@ try {
           : "Database has no policy pages. Seeding the house copy.",
       );
       runNode(packageFile("tsx", "dist/cli.mjs"), ["prisma/seed.ts"]);
+      runNode(packageFile("tsx", "dist/cli.mjs"), ["prisma/publishHouse.ts"]);
+    } else {
+      console.log(
+        "Catalog present. Skipping seed, publishHouse, and upload heal.",
+      );
     }
   } finally {
     await probe.$disconnect();
   }
-  runNode(packageFile("tsx", "dist/cli.mjs"), ["prisma/publishHouse.ts"]);
-  // Existing production DBs skip seed; always backfill empty AR/RU copy.
-  runNode(packageFile("tsx", "dist/cli.mjs"), [
-    "prisma/applyStarterLocales.ts",
-  ]);
-  // Drop DB image URLs whose /api/v1/files uploads were wiped on redeploy.
-  runNode(packageFile("tsx", "dist/cli.mjs"), [
-    "prisma/healMissingUploads.ts",
-  ]);
   delete process.env.PERIS_DATABASE_ERROR;
 } catch (error) {
   const message = error instanceof Error ? error.message : "The database did not start.";
