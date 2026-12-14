@@ -33,12 +33,12 @@ export function ProductGallery({
     });
   }, [active]);
 
-  const emptyShot = {
+  const emptyShot: CatalogImage = {
     src: "/brand/peris-burgundy.png",
     alt: "",
-    position: "center" as const,
+    position: "center",
   };
-  const gallery = images.length > 0 ? images : [emptyShot];
+  const gallery: CatalogImage[] = images.length > 0 ? images : [emptyShot];
   const current = gallery[Math.min(active, gallery.length - 1)] ?? gallery[0];
   const canBrowse = gallery.length > 1;
 
