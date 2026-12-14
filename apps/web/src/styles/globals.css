@@ -386,6 +386,34 @@ button {
   border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
 }
 
+.mobile-nav__lang .lang-switch {
+  display: flex;
+  width: 100%;
+  margin-inline-end: 0;
+  gap: 0;
+}
+
+.mobile-nav__lang .lang-switch__btn {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-inline-end: 0;
+  opacity: 0.72;
+}
+
+.mobile-nav__lang .lang-switch__btn:last-child {
+  border-inline-end: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.mobile-nav__lang .lang-switch__btn[aria-pressed="true"] {
+  opacity: 1;
+  border-bottom-width: 1px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
 .icon-btn {
   width: 40px;
   height: 40px;
@@ -2954,6 +2982,11 @@ body.nav-open .whatsapp-stack {
 
   .header-tools {
     gap: 0;
+  }
+
+  /* Language lives in the drawer on small screens — EN/AR/RU overflow the logo bar. */
+  .header-tools .lang-switch {
+    display: none;
   }
 
   .header-tools .icon-btn,
