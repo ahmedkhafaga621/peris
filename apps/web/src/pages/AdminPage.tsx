@@ -770,7 +770,6 @@ const emptyPieceForm = {
   name: "",
   nameAr: "",
   nameRu: "",
-  styleCode: "",
   price: "",
   fabric: "",
   description: "",
@@ -870,14 +869,13 @@ export function AdminProductsPage() {
           Tag several photos with the same color — shoppers can scroll between
           them after picking that color. Shared photos (no color tag) appear when
           a color has no tagged photos. Stock is opened in every active size for
-          each chosen color.
+          each chosen color. The style code is created from the name.
         </p>
         <form
           className="stack-form"
           onSubmit={(event) => {
             event.preventDefault();
             const name = createForm.name.trim();
-            const styleCode = createForm.styleCode.trim();
             const description = createForm.description.trim();
             const fabric = createForm.fabric.trim();
             const alt = createForm.alt.trim();
@@ -893,12 +891,6 @@ export function AdminProductsPage() {
             }
             if (name.length < 2) {
               setNote("Enter a name of at least 2 characters.");
-              return;
-            }
-            if (!/^[A-Za-z0-9-]{2,40}$/.test(styleCode)) {
-              setNote(
-                "Use a style code with letters, numbers, and hyphens only (2–40 characters).",
-              );
               return;
             }
             if (fabric.length < 2) {
@@ -929,7 +921,6 @@ export function AdminProductsPage() {
                 name,
                 nameAr: createForm.nameAr.trim(),
                 nameRu: createForm.nameRu.trim(),
-                styleCode,
                 description,
                 fabric,
                 priceFils,
@@ -953,7 +944,9 @@ export function AdminProductsPage() {
                   ),
                 );
                 setCreateForm(emptyPieceForm);
-                setNote(`${body.product.name} is on the desk.`);
+                setNote(
+                  `${body.product.name} is on the desk (${body.product.styleCode}).`,
+                );
               })
               .catch((error: unknown) =>
                 setNote(
@@ -984,21 +977,6 @@ export function AdminProductsPage() {
                 }
               />
             </div>
-            <label className="field">
-              <span>Style code</span>
-              <input
-                value={createForm.styleCode}
-                onChange={(event) =>
-                  setCreateForm((current) => ({
-                    ...current,
-                    styleCode: event.target.value,
-                  }))
-                }
-                title="Letters, numbers, and hyphens only"
-                placeholder="e.g. PR-104"
-                required
-              />
-            </label>
             <label className="field">
               <span>Price, AED</span>
               <input

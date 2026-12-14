@@ -253,9 +253,10 @@ const productCreateSchema = z.object({
   styleCode: z
     .string()
     .trim()
-    .min(2)
     .max(40)
-    .regex(/^[A-Za-z0-9-]+$/),
+    .regex(/^[A-Za-z0-9-]*$/)
+    .optional()
+    .or(z.literal("")),
   description: z.string().trim().min(8).max(800),
   fabric: z.string().trim().min(2).max(80),
   priceFils: sellingPriceSchema.optional(),
@@ -313,10 +314,9 @@ export async function createStaffProduct(req: Request, res: Response) {
   const input = productCreateSchema.parse(normalized);
   const selling = readSellingPrice(input.priceFils);
 
-  const styleCode = input.styleCode.toUpperCase();
-  const takenStyle = await prisma.product.findFirst({ where: { styleCode } });
-  if (takenStyle)
-    throw new HttpError(409, "That style code is already on the desk.");
+  const styleCode = input.styleCode?.trim()
+    ? await reserveStyleCode(input.styleCode.trim().toUpperCase())
+    : await allocateStyleCode(input.name);
 
   const baseSlug = slugifyPiece(input.name);
   if (!baseSlug) throw new HttpError(400, "Enter a name that can become a slug.");
@@ -520,6 +520,38 @@ function slugifyPiece(name: string) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 60);
+}
+
+async function reserveStyleCode(styleCode: string) {
+  if (!/^[A-Z0-9-]{2,40}$/.test(styleCode)) {
+    throw new HttpError(
+      400,
+      "Use a style code with letters, numbers, and hyphens only (2–40 characters).",
+    );
+  }
+  const taken = await prisma.product.findFirst({ where: { styleCode } });
+  if (taken) throw new HttpError(409, "That style code is already on the desk.");
+  return styleCode;
+}
+
+async function allocateStyleCode(name: string) {
+  const parts = name
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter((part) => part.length >= 2);
+  const token =
+    parts[0] ||
+    `P${Date.now().toString(36).toUpperCase().replace(/[^A-Z0-9]/g, "")}`;
+  const base = `PR-${token}`.slice(0, 36);
+  let code = base;
+  let suffix = 2;
+  while (await prisma.product.findFirst({ where: { styleCode: code } })) {
+    code = `${base}-${suffix}`.slice(0, 40);
+    suffix += 1;
+  }
+  return code;
 }
 
 function readSellingPrice(priceFils: number | null | undefined) {
