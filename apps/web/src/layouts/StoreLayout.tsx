@@ -36,11 +36,20 @@ const defaultStorefrontSettings: StorefrontSettings = {
   footerLogo: "/brand/lamasat-logo.png",
 };
 
+/** Paint chrome immediately; leave media empty until the API answers. */
+const pendingStorefrontSettings: StorefrontSettings = {
+  ...defaultStorefrontSettings,
+  homeHero: "",
+  homeStory: "",
+  shopBanner: "",
+  locationsImage: "",
+};
+
 export function StoreLayout() {
   const t = useT();
   const location = useLocation();
   const [quickView, setQuickView] = useState<Product | null>(null);
-  const [settings, setSettings] = useState(defaultStorefrontSettings);
+  const [settings, setSettings] = useState(pendingStorefrontSettings);
   const notices = useNotices();
   const closed = useMaintenance();
 
@@ -73,7 +82,10 @@ export function StoreLayout() {
           setSettings({ ...defaultStorefrontSettings, ...body.settings });
         }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        // Offline / API down — house media is better than an empty shell.
+        if (active) setSettings(defaultStorefrontSettings);
+      });
     return () => {
       active = false;
     };
