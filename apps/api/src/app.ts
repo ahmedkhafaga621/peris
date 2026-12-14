@@ -5017,16 +5017,17 @@ async function listProducts() {
         size: variant.size.code,
         available: variant.stockOnHand - variant.stockReserved,
       })),
-      images: product.images
-        .filter((image) => Boolean(publicImageUrl(image.url)))
-        .map((image) => ({
-          id: image.id,
-          src: image.url,
-          alt: image.alt,
-          position: image.position ?? undefined,
-          colorId: image.colorId ?? null,
-          color: image.color?.name ?? null,
-        })),
+      // Always return stored image URLs. Do not drop uploads just because the
+      // Hostinger disk was wiped — hiding them made new pieces fall back to
+      // another product's /media photo on the storefront.
+      images: product.images.map((image) => ({
+        id: image.id,
+        src: image.url,
+        alt: image.alt,
+        position: image.position ?? undefined,
+        colorId: image.colorId ?? null,
+        color: image.color?.name ?? null,
+      })),
       isNew: product.isNew,
       isBestseller: product.isBestseller,
       placeholder: product.isPlaceholder,

@@ -7,8 +7,9 @@ import { useWishlist } from "@/store/useWishlist";
 import { IconBag, IconHeart } from "./Icons";
 import { MediaImg } from "./MediaImg";
 
+/** Neutral brand mark — never another piece's photograph. */
 const placeholderImage: CatalogImage = {
-  src: "/media/hero-1.jpg",
+  src: "/brand/peris-burgundy.png",
   alt: "",
   position: "center",
 };

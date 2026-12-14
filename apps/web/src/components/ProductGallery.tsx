@@ -33,10 +33,12 @@ export function ProductGallery({
     });
   }, [active]);
 
-  const gallery =
-    images.length > 0
-      ? images
-      : [{ src: "/media/hero-1.jpg", alt: "", position: "center" as const }];
+  const emptyShot = {
+    src: "/brand/peris-burgundy.png",
+    alt: "",
+    position: "center" as const,
+  };
+  const gallery = images.length > 0 ? images : [emptyShot];
   const current = gallery[Math.min(active, gallery.length - 1)] ?? gallery[0];
   const canBrowse = gallery.length > 1;
 
@@ -55,7 +57,7 @@ export function ProductGallery({
         <MediaImg
           key={`${current.id ?? current.src}-${current.color ?? "shared"}`}
           src={current.src}
-          fallback="/media/hero-1.jpg"
+          fallback="/brand/peris-burgundy.png"
           alt={current.alt}
           style={{ objectPosition: current.position }}
         />

@@ -112,7 +112,7 @@ export function ShopPage({ mode = "all" }: { mode?: "all" | "new" | "collection"
               <Link key={item.slug} to={`/collections/${item.slug}`} className="collection-tile">
                 <MediaImg
                   src={item.image}
-                  fallback="/media/yasmin-1.jpg"
+                  fallback="/brand/peris-burgundy.png"
                   alt=""
                   style={{ objectPosition: item.position }}
                 />
