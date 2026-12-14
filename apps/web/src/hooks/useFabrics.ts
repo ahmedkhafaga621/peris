@@ -100,8 +100,8 @@ function present(name: string, description = "", imageUrl = ""): RawFabric {
     description: description || known?.description || "",
     descriptionAr: known?.descriptionAr,
     descriptionRu: known?.descriptionRu,
-    // API clears wiped uploads; house portraits cover empty imageUrl.
-    imageUrl: imageUrl || known?.imageUrl || "",
+    // Live upload only — do not substitute house /media fabric portraits.
+    imageUrl: imageUrl || "",
   };
 }
 

@@ -48,8 +48,8 @@ async function fetchCategories(): Promise<HouseCollection[]> {
       description: category.description,
       descriptionAr: category.descriptionAr || fallback?.descriptionAr,
       descriptionRu: category.descriptionRu || fallback?.descriptionRu,
-      // API clears wiped uploads; house visuals cover null imageUrl.
-      image: category.imageUrl || visual?.image,
+      // Use only the live upload URL — never paint house /media shots first.
+      image: category.imageUrl || undefined,
       position: visual?.position,
     };
   });

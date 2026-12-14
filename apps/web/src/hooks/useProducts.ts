@@ -7,8 +7,8 @@ async function fetchProducts(): Promise<Product[]> {
   const body = (await response.json()) as { products: Product[] };
   return body.products.map((product) => {
     const fallback = houseProducts.find((item) => item.slug === product.slug);
-    const images =
-      product.images?.length > 0 ? product.images : (fallback?.images ?? []);
+    // Live API images only — do not fill empty galleries with house /media shots.
+    const images = product.images?.length > 0 ? product.images : [];
     return {
       ...product,
       images,
