@@ -258,7 +258,8 @@ const productCreateSchema = z.object({
     .optional()
     .or(z.literal("")),
   description: z.string().trim().min(8).max(800),
-  fabric: z.string().trim().min(2).max(80),
+  fabricId: z.string().trim().min(1).max(40).optional().or(z.literal("")),
+  fabric: z.string().trim().min(2).max(80).optional().or(z.literal("")),
   priceFils: sellingPriceSchema.optional(),
   collectionSlug: z.enum(["casual-elegance", "evening-occasions"]),
   images: z.array(productImageInputSchema).min(1).max(24),
@@ -340,13 +341,19 @@ export async function createStaffProduct(req: Request, res: Response) {
   if (colors.length !== new Set(input.colorNames).size)
     throw new HttpError(404, "One of the colors is not on the desk.");
 
-  const fabricRow =
-    (await prisma.fabric.findFirst({
-      where: { name: "Sample crepe" },
-    })) ??
-    (await prisma.fabric.findFirst({ orderBy: { sortOrder: "asc" } }));
+  const fabricId = input.fabricId?.trim() || "";
+  const fabricName = input.fabric?.trim() || "";
+  const fabricRow = fabricId
+    ? await prisma.fabric.findFirst({
+        where: { id: fabricId, isCommission: true, isActive: true },
+      })
+    : fabricName
+      ? await prisma.fabric.findFirst({
+          where: { name: fabricName, isCommission: true, isActive: true },
+        })
+      : null;
   if (!fabricRow)
-    throw new HttpError(409, "Add a fabric before adding a piece.");
+    throw new HttpError(409, "Choose a fabric on the desk.");
 
   const sizes = await prisma.size.findMany({
     where: { isActive: true },
@@ -362,8 +369,8 @@ export async function createStaffProduct(req: Request, res: Response) {
 
   const colorByName = new Map(colors.map((color) => [color.name, color]));
 
-  // Hostinger MySQL often rejects Prisma interactive $transaction; create
-  // sequentially and roll back the product row if a later step fails.
+  // Hostinger MySQL often rejects Prisma interactive $transaction and can
+  // choke on createMany — write rows one by one and roll back on failure.
   let product;
   try {
     product = await prisma.product.create({
@@ -374,7 +381,7 @@ export async function createStaffProduct(req: Request, res: Response) {
         slug,
         styleCode,
         description: input.description,
-        fabricDetails: input.fabric,
+        fabricDetails: fabricRow.name,
         basePriceFils: selling.basePriceFils,
         quoteRequired: selling.quoteRequired,
         isPublished: input.isPublished,
@@ -391,47 +398,51 @@ export async function createStaffProduct(req: Request, res: Response) {
     await prisma.productCategory.create({
       data: { productId: product.id, categoryId: category.id },
     });
-    await prisma.productImage.createMany({
-      data: input.images.map((image, index) => {
-        const colorName = image.colorName?.trim() || null;
-        const color =
-          (image.colorId
-            ? colors.find((row) => row.id === image.colorId)
-            : null) ??
-          (colorName ? colorByName.get(colorName) : null) ??
-          null;
-        return {
+    for (const [index, image] of input.images.entries()) {
+      const colorName = image.colorName?.trim() || null;
+      const color =
+        (image.colorId
+          ? colors.find((row) => row.id === image.colorId)
+          : null) ??
+        (colorName ? colorByName.get(colorName) : null) ??
+        null;
+      await prisma.productImage.create({
+        data: {
           productId: product.id,
           url: image.url,
           alt: image.alt?.trim() || input.name,
           position: image.position ?? "center",
           sortOrder: index,
           colorId: color?.id ?? null,
-        };
-      }),
-    });
-    if (lengths.length) {
-      await prisma.productLength.createMany({
-        data: lengths.map((length) => ({
-          productId: product.id,
-          lengthOptionId: length.id,
-        })),
+        },
       });
     }
-    await prisma.productVariant.createMany({
-      data: colors.flatMap((color) =>
-        sizes.map((size) => ({
+    for (const length of lengths) {
+      await prisma.productLength.create({
+        data: {
           productId: product.id,
-          sku: `${styleCode}-${color.id.slice(-6)}-${size.code}`
-            .toUpperCase()
-            .replace(/\s+/g, ""),
-          colorId: color.id,
-          sizeId: size.id,
-          fabricId: fabricRow.id,
-          stockOnHand: 8,
-        })),
-      ),
-    });
+          lengthOptionId: length.id,
+        },
+      });
+    }
+    for (const color of colors) {
+      for (const size of sizes) {
+        const sku = `${styleCode}-${color.id.slice(-4)}${size.code}`
+          .toUpperCase()
+          .replace(/[^A-Z0-9-]/g, "")
+          .slice(0, 60);
+        await prisma.productVariant.create({
+          data: {
+            productId: product.id,
+            sku,
+            colorId: color.id,
+            sizeId: size.id,
+            fabricId: fabricRow.id,
+            stockOnHand: 8,
+          },
+        });
+      }
+    }
   } catch (error) {
     await prisma.productVariant
       .deleteMany({ where: { productId: product.id } })
@@ -460,6 +471,7 @@ export async function createStaffProduct(req: Request, res: Response) {
           slug: product.slug,
           styleCode: product.styleCode,
           collectionSlug: input.collectionSlug,
+          fabric: fabricRow.name,
           colors: colors.map((color) => color.name),
           images: input.images.length,
         },
@@ -561,32 +573,48 @@ function readSellingPrice(priceFils: number | null | undefined) {
   return { basePriceFils: priceFils, quoteRequired: false };
 }
 
-function throwDeskPrisma(error: unknown, conflictMessage: string): never {
+function prismaErrorCode(error: unknown): string | null {
   if (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === "P2002"
+    error &&
+    typeof error === "object" &&
+    "code" in error &&
+    typeof (error as { code: unknown }).code === "string"
   ) {
-    throw new HttpError(409, conflictMessage);
+    const code = (error as { code: string }).code;
+    return /^P\d+/.test(code) ? code : null;
   }
-  if (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === "P2003"
-  ) {
+  return null;
+}
+
+function throwDeskPrisma(error: unknown, conflictMessage: string): never {
+  const code = prismaErrorCode(error);
+  if (code === "P2002") throw new HttpError(409, conflictMessage);
+  if (code === "P2003") {
     throw new HttpError(
       409,
       "A color, size, or fabric on this piece is missing from the desk.",
     );
   }
-  if (error instanceof Prisma.PrismaClientValidationError) {
+  if (code) {
+    throw new HttpError(500, `The desk could not save that piece (${code}).`);
+  }
+  if (
+    error instanceof Prisma.PrismaClientValidationError ||
+    (error &&
+      typeof error === "object" &&
+      "name" in error &&
+      (error as { name: unknown }).name === "PrismaClientValidationError")
+  ) {
     throw new HttpError(400, "Check the piece fields and try again.");
   }
-  if (error instanceof Prisma.PrismaClientKnownRequestError) {
-    throw new HttpError(
-      500,
-      `The desk could not save that piece (${error.code}).`,
-    );
-  }
-  throw error;
+  const detail =
+    error instanceof Error ? error.message.replace(/\s+/g, " ").slice(0, 160) : "";
+  throw new HttpError(
+    500,
+    detail
+      ? `The desk could not save that piece. ${detail}`
+      : "The desk could not save that piece.",
+  );
 }
 
 export async function updateStaffProduct(
@@ -1252,9 +1280,10 @@ export async function addStaffProductColor(
     await prisma.productVariant.createMany({
       data: sizes.map((size) => ({
         productId: existing.id,
-        sku: `${existing.styleCode}-${color.id.slice(-6)}-${size.code}`
+        sku: `${existing.styleCode}-${color.id.slice(-4)}${size.code}`
           .toUpperCase()
-          .replace(/\s+/g, ""),
+          .replace(/[^A-Z0-9-]/g, "")
+          .slice(0, 60),
         colorId: color.id,
         sizeId: size.id,
         fabricId: fabricRow.id,

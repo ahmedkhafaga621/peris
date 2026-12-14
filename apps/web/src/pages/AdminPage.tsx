@@ -730,6 +730,12 @@ type DeskColor = {
   isActive: boolean;
 };
 
+type DeskFabric = {
+  id: string;
+  name: string;
+  isActive: boolean;
+};
+
 type DraftCreateImage = {
   key: string;
   url: string;
@@ -771,7 +777,7 @@ const emptyPieceForm = {
   nameAr: "",
   nameRu: "",
   price: "",
-  fabric: "",
+  fabricId: "",
   description: "",
   collectionSlug: "casual-elegance" as "casual-elegance" | "evening-occasions",
   images: [] as DraftCreateImage[],
@@ -787,6 +793,7 @@ export function AdminProductsPage() {
   const user = useStaffSession((state) => state.user);
   const [products, setProducts] = useState<StaffProduct[]>([]);
   const [deskColors, setDeskColors] = useState<DeskColor[]>([]);
+  const [deskFabrics, setDeskFabrics] = useState<DeskFabric[]>([]);
   const [drafts, setDrafts] = useState<Record<string, PieceDraft>>({});
   const [saving, setSaving] = useState("");
   const [creating, setCreating] = useState(false);
@@ -834,6 +841,17 @@ export function AdminProductsPage() {
     void staffFetch<{ colors: DeskColor[] }>("/api/v1/admin/colors")
       .then((body) => setDeskColors(body.colors.filter((color) => color.isActive)))
       .catch(() => setDeskColors([]));
+    void staffFetch<{ fabrics: DeskFabric[] }>("/api/v1/admin/fabrics")
+      .then((body) => {
+        const active = body.fabrics.filter((fabric) => fabric.isActive);
+        setDeskFabrics(active);
+        setCreateForm((current) =>
+          current.fabricId || !active[0]
+            ? current
+            : { ...current, fabricId: active[0].id },
+        );
+      })
+      .catch(() => setDeskFabrics([]));
   }, [user]);
 
   function patchProduct(product: StaffProduct) {
@@ -877,7 +895,7 @@ export function AdminProductsPage() {
             event.preventDefault();
             const name = createForm.name.trim();
             const description = createForm.description.trim();
-            const fabric = createForm.fabric.trim();
+            const fabricId = createForm.fabricId.trim();
             const alt = createForm.alt.trim();
             const rawPrice = createForm.price.trim();
             let priceFils: number | null = null;
@@ -893,8 +911,8 @@ export function AdminProductsPage() {
               setNote("Enter a name of at least 2 characters.");
               return;
             }
-            if (fabric.length < 2) {
-              setNote("Enter a fabric line of at least 2 characters.");
+            if (!fabricId) {
+              setNote("Choose a fabric.");
               return;
             }
             if (description.length < 8) {
@@ -922,7 +940,7 @@ export function AdminProductsPage() {
                 nameAr: createForm.nameAr.trim(),
                 nameRu: createForm.nameRu.trim(),
                 description,
-                fabric,
+                fabricId,
                 priceFils,
                 collectionSlug: createForm.collectionSlug,
                 colorNames: createForm.colorNames,
@@ -943,7 +961,10 @@ export function AdminProductsPage() {
                     a.name.localeCompare(b.name),
                   ),
                 );
-                setCreateForm(emptyPieceForm);
+                setCreateForm({
+                  ...emptyPieceForm,
+                  fabricId: deskFabrics[0]?.id ?? "",
+                });
                 setNote(
                   `${body.product.name} is on the desk (${body.product.styleCode}).`,
                 );
@@ -989,14 +1010,26 @@ export function AdminProductsPage() {
               <span className="notice">Leave this blank to show the piece without a price.</span>
             </label>
             <label className="field">
-              <span>Fabric line</span>
-              <input
-                value={createForm.fabric}
+              <span>Fabric</span>
+              <select
+                value={createForm.fabricId}
                 onChange={(event) =>
-                  setCreateForm((current) => ({ ...current, fabric: event.target.value }))
+                  setCreateForm((current) => ({
+                    ...current,
+                    fabricId: event.target.value,
+                  }))
                 }
                 required
-              />
+              >
+                <option value="" disabled>
+                  {deskFabrics.length ? "Choose a fabric" : "No fabrics on the desk"}
+                </option>
+                {deskFabrics.map((fabric) => (
+                  <option key={fabric.id} value={fabric.id}>
+                    {fabric.name}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className="field">
               <span>Collection</span>

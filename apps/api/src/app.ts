@@ -4845,20 +4845,41 @@ export function createApp() {
         res.status(error.status).json({ error: error.message });
         return;
       }
-      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
+        typeof (error as { code: unknown }).code === "string" &&
+        /^P\d+/.test((error as { code: string }).code)
+      ) {
+        const code = (error as { code: string }).code;
         console.error(error);
         res.status(500).json({
-          error: `The desk could not finish that (${error.code}).`,
+          error: `The desk could not finish that (${code}).`,
         });
         return;
       }
-      if (error instanceof Prisma.PrismaClientValidationError) {
+      if (
+        error instanceof Prisma.PrismaClientValidationError ||
+        (error &&
+          typeof error === "object" &&
+          "name" in error &&
+          (error as { name: unknown }).name === "PrismaClientValidationError")
+      ) {
         console.error(error);
         res.status(400).json({ error: "Check the form fields and try again." });
         return;
       }
       console.error(error);
-      res.status(500).json({ error: "Something went wrong." });
+      const detail =
+        error instanceof Error
+          ? error.message.replace(/\s+/g, " ").slice(0, 160)
+          : "";
+      res.status(500).json({
+        error: detail
+          ? `Something went wrong. ${detail}`
+          : "Something went wrong.",
+      });
     },
   );
 
@@ -4888,7 +4909,8 @@ function deskZodMessage(error: z.ZodError) {
     styleCode:
       "Use a style code with letters, numbers, and hyphens only (2–40 characters).",
     description: "Write a description of at least 8 characters.",
-    fabric: "Enter a fabric line of at least 2 characters.",
+    fabric: "Choose a fabric on the desk.",
+    fabricId: "Choose a fabric on the desk.",
     priceFils: "Enter the price in whole dirhams.",
     collectionSlug: "Choose a collection.",
     images: "Upload at least one photograph.",
