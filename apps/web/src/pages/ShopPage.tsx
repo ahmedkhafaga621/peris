@@ -8,6 +8,7 @@ import { useProducts, useProductsQuery } from "@/hooks/useProducts";
 import { useCategoriesQuery } from "@/hooks/useCategories";
 import { useSeo } from "@/lib/seo";
 import { pickLocalizedField, useLocale, useT } from "@/lib/locale";
+import { MediaImg } from "@/components/MediaImg";
 import { ProductCard } from "@/components/ProductCard";
 import type { StoreOutletContext } from "@/layouts/StoreLayout";
 
@@ -84,7 +85,11 @@ export function ShopPage({ mode = "all" }: { mode?: "all" | "new" | "collection"
     <div style={{ paddingBottom: 80 }}>
       {mode === "all" ? (
         <div className="shop-banner">
-          <img src={shopBanner} alt={t("shop.bannerAlt")} />
+          <MediaImg
+            src={shopBanner}
+            fallback="/media/shop-banner.png"
+            alt={t("shop.bannerAlt")}
+          />
         </div>
       ) : null}
       <div className="wrap">
@@ -105,7 +110,12 @@ export function ShopPage({ mode = "all" }: { mode?: "all" | "new" | "collection"
             .filter((item) => item.image)
             .map((item) => (
               <Link key={item.slug} to={`/collections/${item.slug}`} className="collection-tile">
-                <img src={item.image} alt="" style={{ objectPosition: item.position }} />
+                <MediaImg
+                  src={item.image}
+                  fallback="/media/yasmin-1.jpg"
+                  alt=""
+                  style={{ objectPosition: item.position }}
+                />
                 <div className="collection-copy">
                   <h3>{item.name}</h3>
                   <p>{item.description}</p>

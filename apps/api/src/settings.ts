@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "./db.js";
 import { HttpError } from "./cart.js";
 import { requireStaff } from "./staff.js";
+import { publicImageUrl } from "./uploads.js";
 
 export type StoreSettings = {
   name: string;
@@ -224,14 +225,34 @@ export function normalizeStoreSettings(
   )
     ? readString(source.themeIvory, base.themeIvory)
     : base.themeIvory;
-  base.homeHero = readImagePath(source.homeHero, base.homeHero);
-  base.homeStory = readImagePath(source.homeStory, base.homeStory);
-  base.shopBanner = readImagePath(source.shopBanner, base.shopBanner);
-  base.locationsImage = readImagePath(
-    source.locationsImage,
-    base.locationsImage,
-  );
-  base.footerLogo = readImagePath(source.footerLogo, base.footerLogo);
+  base.homeHero =
+    publicImageUrl(
+      readImagePath(source.homeHero, base.homeHero),
+      defaultStoreSettings.homeHero,
+    ) ?? defaultStoreSettings.homeHero;
+  base.homeStory =
+    publicImageUrl(
+      readImagePath(source.homeStory, base.homeStory),
+      defaultStoreSettings.homeStory,
+    ) ?? defaultStoreSettings.homeStory;
+  base.shopBanner =
+    publicImageUrl(
+      readImagePath(source.shopBanner, base.shopBanner),
+      defaultStoreSettings.shopBanner,
+    ) ?? defaultStoreSettings.shopBanner;
+  base.locationsImage =
+    publicImageUrl(
+      readImagePath(source.locationsImage, base.locationsImage),
+      defaultStoreSettings.locationsImage,
+    ) ?? defaultStoreSettings.locationsImage;
+  base.footerLogo =
+    publicImageUrl(
+      readImagePath(source.footerLogo, base.footerLogo),
+      defaultStoreSettings.footerLogo,
+    ) ?? defaultStoreSettings.footerLogo;
+  base.logo =
+    publicImageUrl(base.logo, defaultStoreSettings.logo) ??
+    defaultStoreSettings.logo;
 
   return base;
 }
@@ -250,18 +271,29 @@ export async function publicStoreSettings() {
 
 export async function publicStorefrontSettings() {
   const settings = await publicStoreSettings();
+  const defaults = defaultStoreSettings;
   return {
     name: settings.name,
-    logo: settings.logo,
+    logo:
+      publicImageUrl(settings.logo, defaults.logo) ?? defaults.logo,
     email: settings.email,
     whatsapp: settings.whatsapp,
     themePrimary: settings.themePrimary,
     themeIvory: settings.themeIvory,
-    homeHero: settings.homeHero,
-    homeStory: settings.homeStory,
-    shopBanner: settings.shopBanner,
-    locationsImage: settings.locationsImage,
-    footerLogo: settings.footerLogo,
+    homeHero:
+      publicImageUrl(settings.homeHero, defaults.homeHero) ?? defaults.homeHero,
+    homeStory:
+      publicImageUrl(settings.homeStory, defaults.homeStory) ??
+      defaults.homeStory,
+    shopBanner:
+      publicImageUrl(settings.shopBanner, defaults.shopBanner) ??
+      defaults.shopBanner,
+    locationsImage:
+      publicImageUrl(settings.locationsImage, defaults.locationsImage) ??
+      defaults.locationsImage,
+    footerLogo:
+      publicImageUrl(settings.footerLogo, defaults.footerLogo) ??
+      defaults.footerLogo,
   };
 }
 

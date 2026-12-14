@@ -202,6 +202,10 @@ if (mysqlUrl) {
       runNode(packageFile("tsx", "dist/cli.mjs"), [
         "prisma/applyStarterLocales.ts",
       ]);
+      // Drop DB image URLs whose /api/v1/files uploads were wiped on redeploy.
+      runNode(packageFile("tsx", "dist/cli.mjs"), [
+        "prisma/healMissingUploads.ts",
+      ]);
       delete process.env.PERIS_DATABASE_ERROR;
     } catch (error) {
       const message = error instanceof Error ? error.message : "The database did not start.";
@@ -275,6 +279,10 @@ try {
   // Existing production DBs skip seed; always backfill empty AR/RU copy.
   runNode(packageFile("tsx", "dist/cli.mjs"), [
     "prisma/applyStarterLocales.ts",
+  ]);
+  // Drop DB image URLs whose /api/v1/files uploads were wiped on redeploy.
+  runNode(packageFile("tsx", "dist/cli.mjs"), [
+    "prisma/healMissingUploads.ts",
   ]);
   delete process.env.PERIS_DATABASE_ERROR;
 } catch (error) {

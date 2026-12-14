@@ -70,7 +70,7 @@ export const collections = [
     description: "Design your own Abaya, and let our master tailors turn your vision into reality.",
     descriptionAr: "صمّمي عباءتك، ودع خياطينا يحولون رؤيتك إلى واقع.",
     descriptionRu: "Создайте свою абаю — мастера воплотят ваш замысел.",
-    image: "",
+    image: "/media/hero-1.jpg",
     position: "center",
   },
 ] as const;

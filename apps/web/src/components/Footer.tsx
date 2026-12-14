@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { IconClock, IconEmail, IconFacebook, IconGoogleMaps, IconInstagram, IconPhone } from "@/components/Icons";
+import { MediaImg } from "@/components/MediaImg";
 import { phoneHref } from "@/data/site";
 import { useAddress } from "@/hooks/useAddress";
 import { useFacebook } from "@/hooks/useFacebook";
@@ -164,8 +165,9 @@ export function Footer({
         </div>
       </div>
       <div className="wrap footer-logo-row">
-        <img
+        <MediaImg
           src={footerLogo}
+          fallback="/brand/lamasat-logo.png"
           alt={t("footer.logoAlt")}
           className="footer-logo"
         />

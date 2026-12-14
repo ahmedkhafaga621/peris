@@ -5,6 +5,13 @@ import { pickLocalizedField, useLocale, useT } from "@/lib/locale";
 import { galleryForColor } from "@/lib/productImages";
 import { useWishlist } from "@/store/useWishlist";
 import { IconBag, IconHeart } from "./Icons";
+import { MediaImg } from "./MediaImg";
+
+const placeholderImage: CatalogImage = {
+  src: "/media/hero-1.jpg",
+  alt: "",
+  position: "center",
+};
 
 type ProductCardProps = {
   product: Product;
@@ -46,8 +53,9 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
   const name = pickLocalizedField(locale, product.name, product.nameAr, product.nameRu);
   const saved = useWishlist((state) => state.ids.includes(product.id));
   const toggle = useWishlist((state) => state.toggle);
-  const { primary, secondary } = cardImages(product);
-  if (!primary) return null;
+  const shots = cardImages(product);
+  const primary = shots.primary ?? placeholderImage;
+  const secondary = shots.secondary;
   const sameShot = !secondary || secondary.src === primary.src;
   const flag = product.isNew
     ? t("product.flagNew")
@@ -65,8 +73,9 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
           aria-label={name}
         >
           <span className="product-media__hover" aria-hidden="true">
-            <img
+            <MediaImg
               src={(secondary ?? primary).src}
+              fallback={placeholderImage.src}
               alt=""
               loading="lazy"
               className={sameShot ? "product-media__closer" : undefined}
@@ -74,8 +83,9 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
             />
           </span>
           <span className="product-media__primary">
-            <img
+            <MediaImg
               src={primary.src}
+              fallback={placeholderImage.src}
               alt={primary.alt}
               style={{ objectPosition: primary.position }}
             />

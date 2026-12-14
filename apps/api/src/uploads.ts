@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,6 +12,8 @@ const storageRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../storage",
 );
+
+const uploadUrlPattern = /^\/api\/v1\/files\/(brand|media)\/([^/]+)$/;
 
 const allowedTypes: Record<string, string> = {
   "image/jpeg": ".jpg",
@@ -28,6 +31,42 @@ const uploadSchema = z.object({
 
 export function uploadsStaticRoot() {
   return storageRoot;
+}
+
+/** True when the path is an admin-uploaded file under /api/v1/files. */
+export function isUploadUrl(url: string | null | undefined): boolean {
+  return typeof url === "string" && uploadUrlPattern.test(url.trim());
+}
+
+function uploadDiskPath(url: string): string | null {
+  const match = url.trim().match(uploadUrlPattern);
+  if (!match) return null;
+  const folder = match[1];
+  const name = match[2];
+  if (!folder || !name || name.includes("..") || name.includes("\\")) return null;
+  return path.join(storageRoot, folder, name);
+}
+
+/** Whether an uploaded file still exists on disk. Non-upload URLs are treated as present. */
+export function uploadExists(url: string | null | undefined): boolean {
+  if (!url?.trim()) return false;
+  if (!isUploadUrl(url)) return true;
+  const disk = uploadDiskPath(url);
+  return Boolean(disk && existsSync(disk));
+}
+
+/**
+ * Return a usable public image URL.
+ * Missing /api/v1/files uploads fall back to `fallback` (or null).
+ */
+export function publicImageUrl(
+  url: string | null | undefined,
+  fallback?: string | null,
+): string | null {
+  const candidate = typeof url === "string" ? url.trim() : "";
+  if (candidate && uploadExists(candidate)) return candidate;
+  const next = typeof fallback === "string" ? fallback.trim() : "";
+  return next || null;
 }
 
 export async function createStaffUpload(req: Request, res: Response) {

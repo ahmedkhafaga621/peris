@@ -37,7 +37,11 @@ import {
   quoteCheckout,
   trackOrder,
 } from "./checkout.js";
-import { createStaffUpload, uploadsStaticRoot } from "./uploads.js";
+import {
+  createStaffUpload,
+  publicImageUrl,
+  uploadsStaticRoot,
+} from "./uploads.js";
 import {
   requestAppointment,
   staffAppointments,
@@ -1486,6 +1490,7 @@ export function createApp() {
           const starter = starterCategoryLocales[category.slug];
           return {
             ...category,
+            imageUrl: publicImageUrl(category.imageUrl),
             nameAr: category.nameAr || starter?.nameAr || null,
             nameRu: category.nameRu || starter?.nameRu || null,
             descriptionAr:
@@ -4977,14 +4982,16 @@ async function listProducts() {
         size: variant.size.code,
         available: variant.stockOnHand - variant.stockReserved,
       })),
-      images: product.images.map((image) => ({
-        id: image.id,
-        src: image.url,
-        alt: image.alt,
-        position: image.position ?? undefined,
-        colorId: image.colorId ?? null,
-        color: image.color?.name ?? null,
-      })),
+      images: product.images
+        .filter((image) => Boolean(publicImageUrl(image.url)))
+        .map((image) => ({
+          id: image.id,
+          src: image.url,
+          alt: image.alt,
+          position: image.position ?? undefined,
+          colorId: image.colorId ?? null,
+          color: image.color?.name ?? null,
+        })),
       isNew: product.isNew,
       isBestseller: product.isBestseller,
       placeholder: product.isPlaceholder,

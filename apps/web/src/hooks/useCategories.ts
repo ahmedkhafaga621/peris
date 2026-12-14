@@ -48,6 +48,7 @@ async function fetchCategories(): Promise<HouseCollection[]> {
       description: category.description,
       descriptionAr: category.descriptionAr || fallback?.descriptionAr,
       descriptionRu: category.descriptionRu || fallback?.descriptionRu,
+      // API clears wiped uploads; house visuals cover null imageUrl.
       image: category.imageUrl || visual?.image,
       position: visual?.position,
     };

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { formatAed } from "@peris/shared";
+import { MediaImg } from "@/components/MediaImg";
 import { useCategories } from "@/hooks/useCategories";
 import { useFabrics } from "@/hooks/useFabrics";
 import { useProducts } from "@/hooks/useProducts";
@@ -197,7 +198,7 @@ export function HomePage() {
     <div ref={pageRef}>
       <section className={`home-hero${heroReady ? " is-ready" : ""}`}>
         <div className="home-hero__bg" aria-hidden="true">
-          <img src={homeHero} alt="" />
+          <MediaImg src={homeHero} fallback="/media/hero-1.jpg" alt="" />
         </div>
         <div className="home-hero__veil" aria-hidden="true" />
         <div className="home-hero__inner">
@@ -290,8 +291,9 @@ export function HomePage() {
                   style={{ "--i": index } as CSSProperties}
                 >
                   <span className="circle-tile__media">
-                    <img
+                    <MediaImg
                       src={collection.image}
+                      fallback="/media/yasmin-1.jpg"
                       alt=""
                       style={{ objectPosition: collection.position }}
                     />
@@ -332,7 +334,11 @@ export function HomePage() {
                 >
                   <span className="circle-tile__media">
                     {fabric.imageUrl ? (
-                      <img src={fabric.imageUrl} alt="" />
+                      <MediaImg
+                        src={fabric.imageUrl}
+                        fallback="/media/fabric-nida.jpg"
+                        alt=""
+                      />
                     ) : (
                       <span className="circle-tile__plain" />
                     )}
@@ -373,7 +379,12 @@ export function HomePage() {
       <section className="section home-story" data-reveal>
         <div className="wrap home-story__grid">
           <div className="home-story__media">
-            <img src={homeStory} alt={storyAlt} className="home-story__img home-story__img--main" />
+            <MediaImg
+              src={homeStory}
+              fallback="/media/hero-2.jpg"
+              alt={storyAlt}
+              className="home-story__img home-story__img--main"
+            />
             {featuredNew ? (
               <img
                 src={featuredNew.images[0].src}
@@ -475,7 +486,11 @@ export function HomePage() {
             </div>
           </div>
           <div className="home-locations__media">
-            <img src={locationsImage} alt={t("home.locationsAlt")} />
+            <MediaImg
+              src={locationsImage}
+              fallback="/media/shop-interior.png"
+              alt={t("home.locationsAlt")}
+            />
           </div>
         </div>
         <div className="wrap home-locations__assist">

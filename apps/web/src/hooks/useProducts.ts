@@ -7,8 +7,11 @@ async function fetchProducts(): Promise<Product[]> {
   const body = (await response.json()) as { products: Product[] };
   return body.products.map((product) => {
     const fallback = houseProducts.find((item) => item.slug === product.slug);
+    const images =
+      product.images?.length > 0 ? product.images : (fallback?.images ?? []);
     return {
       ...product,
+      images,
       compareAtFils: product.compareAtFils ?? undefined,
       nameAr: product.nameAr || fallback?.nameAr,
       nameRu: product.nameRu || fallback?.nameRu,

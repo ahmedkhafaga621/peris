@@ -1535,6 +1535,7 @@ export async function publicFabrics() {
 }
 
 export async function publicFabricGallery() {
+  const { publicImageUrl } = await import("./uploads.js");
   const rows = await prisma.fabric.findMany({
     where: { isCommission: true, isActive: true },
     orderBy: { sortOrder: "asc" },
@@ -1542,7 +1543,7 @@ export async function publicFabricGallery() {
   return rows.map((row) => ({
     name: row.name,
     description: row.description ?? "",
-    imageUrl: row.imageUrl ?? "",
+    imageUrl: publicImageUrl(row.imageUrl) ?? "",
   }));
 }
 

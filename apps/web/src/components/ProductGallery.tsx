@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CatalogImage } from "@/data/catalog";
 import { useT } from "@/lib/locale";
+import { MediaImg } from "./MediaImg";
 
 type ProductGalleryProps = {
   images: CatalogImage[];
@@ -32,16 +33,18 @@ export function ProductGallery({
     });
   }, [active]);
 
-  if (!images.length) return null;
-
-  const current = images[Math.min(active, images.length - 1)] ?? images[0];
-  const canBrowse = images.length > 1;
+  const gallery =
+    images.length > 0
+      ? images
+      : [{ src: "/media/hero-1.jpg", alt: "", position: "center" as const }];
+  const current = gallery[Math.min(active, gallery.length - 1)] ?? gallery[0];
+  const canBrowse = gallery.length > 1;
 
   function step(delta: number) {
     setActive((index) => {
       const next = index + delta;
-      if (next < 0) return images.length - 1;
-      if (next >= images.length) return 0;
+      if (next < 0) return gallery.length - 1;
+      if (next >= gallery.length) return 0;
       return next;
     });
   }
@@ -49,9 +52,10 @@ export function ProductGallery({
   return (
     <div className={`gallery ${className}`.trim()} key={colorKey || "all"}>
       <div className="gallery-stage">
-        <img
+        <MediaImg
           key={`${current.id ?? current.src}-${current.color ?? "shared"}`}
           src={current.src}
+          fallback="/media/hero-1.jpg"
           alt={current.alt}
           style={{ objectPosition: current.position }}
         />
@@ -74,14 +78,14 @@ export function ProductGallery({
               ›
             </button>
             <p className="gallery-count" aria-live="polite">
-              {active + 1} / {images.length}
+              {active + 1} / {gallery.length}
             </p>
           </>
         ) : null}
       </div>
       {canBrowse ? (
         <div className="gallery-thumbs" ref={thumbsRef} role="list">
-          {images.map((image, index) => (
+          {gallery.map((image, index) => (
             <button
               key={`${image.id ?? image.src}-${index}`}
               type="button"
