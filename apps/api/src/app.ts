@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import cors from "cors";
 import express from "express";
 import bcrypt from "bcryptjs";
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { createAddress, deleteAddress, listAddresses } from "./addresses.js";
 import {
@@ -4842,6 +4843,18 @@ export function createApp() {
       }
       if (error instanceof HttpError) {
         res.status(error.status).json({ error: error.message });
+        return;
+      }
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        console.error(error);
+        res.status(500).json({
+          error: `The desk could not finish that (${error.code}).`,
+        });
+        return;
+      }
+      if (error instanceof Prisma.PrismaClientValidationError) {
+        console.error(error);
+        res.status(400).json({ error: "Check the form fields and try again." });
         return;
       }
       console.error(error);

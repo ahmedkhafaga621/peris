@@ -362,92 +362,113 @@ export async function createStaffProduct(req: Request, res: Response) {
 
   const colorByName = new Map(colors.map((color) => [color.name, color]));
 
+  // Hostinger MySQL often rejects Prisma interactive $transaction; create
+  // sequentially and roll back the product row if a later step fails.
   let product;
   try {
-    product = await prisma.$transaction(async (tx) => {
-      const created = await tx.product.create({
-        data: {
-          name: input.name,
-          nameAr: input.nameAr?.trim() || null,
-          nameRu: input.nameRu?.trim() || null,
-          slug,
-          styleCode,
-          description: input.description,
-          fabricDetails: input.fabric,
-          basePriceFils: selling.basePriceFils,
-          quoteRequired: selling.quoteRequired,
-          isPublished: input.isPublished,
-          isNew: input.isNew,
-          isBestseller: input.isBestseller,
-          isPlaceholder: false,
-        },
-      });
-      await tx.productCategory.create({
-        data: { productId: created.id, categoryId: category.id },
-      });
-      await tx.productImage.createMany({
-        data: input.images.map((image, index) => {
-          const colorName = image.colorName?.trim() || null;
-          const color =
-            (image.colorId
-              ? colors.find((row) => row.id === image.colorId)
-              : null) ??
-            (colorName ? colorByName.get(colorName) : null) ??
-            null;
-          return {
-            productId: created.id,
-            url: image.url,
-            alt: image.alt?.trim() || input.name,
-            position: image.position ?? "center",
-            sortOrder: index,
-            colorId: color?.id ?? null,
-          };
-        }),
-      });
-      if (lengths.length) {
-        await tx.productLength.createMany({
-          data: lengths.map((length) => ({
-            productId: created.id,
-            lengthOptionId: length.id,
-          })),
-        });
-      }
-      await tx.productVariant.createMany({
-        data: colors.flatMap((color) =>
-          sizes.map((size) => ({
-            productId: created.id,
-            sku: `${styleCode}-${color.id.slice(-6)}-${size.code}`
-              .toUpperCase()
-              .replace(/\s+/g, ""),
-            colorId: color.id,
-            sizeId: size.id,
-            fabricId: fabricRow.id,
-            stockOnHand: 8,
-          })),
-        ),
-      });
-      return created;
+    product = await prisma.product.create({
+      data: {
+        name: input.name,
+        nameAr: input.nameAr?.trim() || null,
+        nameRu: input.nameRu?.trim() || null,
+        slug,
+        styleCode,
+        description: input.description,
+        fabricDetails: input.fabric,
+        basePriceFils: selling.basePriceFils,
+        quoteRequired: selling.quoteRequired,
+        isPublished: input.isPublished,
+        isNew: input.isNew,
+        isBestseller: input.isBestseller,
+        isPlaceholder: false,
+      },
     });
   } catch (error) {
+    throwDeskPrisma(error, "That style code is already on the desk.");
+  }
+
+  try {
+    await prisma.productCategory.create({
+      data: { productId: product.id, categoryId: category.id },
+    });
+    await prisma.productImage.createMany({
+      data: input.images.map((image, index) => {
+        const colorName = image.colorName?.trim() || null;
+        const color =
+          (image.colorId
+            ? colors.find((row) => row.id === image.colorId)
+            : null) ??
+          (colorName ? colorByName.get(colorName) : null) ??
+          null;
+        return {
+          productId: product.id,
+          url: image.url,
+          alt: image.alt?.trim() || input.name,
+          position: image.position ?? "center",
+          sortOrder: index,
+          colorId: color?.id ?? null,
+        };
+      }),
+    });
+    if (lengths.length) {
+      await prisma.productLength.createMany({
+        data: lengths.map((length) => ({
+          productId: product.id,
+          lengthOptionId: length.id,
+        })),
+      });
+    }
+    await prisma.productVariant.createMany({
+      data: colors.flatMap((color) =>
+        sizes.map((size) => ({
+          productId: product.id,
+          sku: `${styleCode}-${color.id.slice(-6)}-${size.code}`
+            .toUpperCase()
+            .replace(/\s+/g, ""),
+          colorId: color.id,
+          sizeId: size.id,
+          fabricId: fabricRow.id,
+          stockOnHand: 8,
+        })),
+      ),
+    });
+  } catch (error) {
+    await prisma.productVariant
+      .deleteMany({ where: { productId: product.id } })
+      .catch(() => null);
+    await prisma.productLength
+      .deleteMany({ where: { productId: product.id } })
+      .catch(() => null);
+    await prisma.productImage
+      .deleteMany({ where: { productId: product.id } })
+      .catch(() => null);
+    await prisma.productCategory
+      .deleteMany({ where: { productId: product.id } })
+      .catch(() => null);
+    await prisma.product.delete({ where: { id: product.id } }).catch(() => null);
     throwDeskPrisma(error, "That style code or stock line is already on the desk.");
   }
 
-  await prisma.auditLog.create({
-    data: {
-      actorId: actor.id,
-      action: "product.create",
-      entityType: "Product",
-      entityId: product.id,
-      metadata: {
-        slug: product.slug,
-        styleCode: product.styleCode,
-        collectionSlug: input.collectionSlug,
-        colors: colors.map((color) => color.name),
-        images: input.images.length,
+  try {
+    await prisma.auditLog.create({
+      data: {
+        actorId: actor.id,
+        action: "product.create",
+        entityType: "Product",
+        entityId: product.id,
+        metadata: {
+          slug: product.slug,
+          styleCode: product.styleCode,
+          collectionSlug: input.collectionSlug,
+          colors: colors.map((color) => color.name),
+          images: input.images.length,
+        },
+        ip: typeof req.ip === "string" ? req.ip : undefined,
       },
-      ip: req.ip,
-    },
-  });
+    });
+  } catch (error) {
+    console.error("product.create audit failed", error);
+  }
   return presentedProduct(product.id);
 }
 
@@ -522,6 +543,15 @@ function throwDeskPrisma(error: unknown, conflictMessage: string): never {
     throw new HttpError(
       409,
       "A color, size, or fabric on this piece is missing from the desk.",
+    );
+  }
+  if (error instanceof Prisma.PrismaClientValidationError) {
+    throw new HttpError(400, "Check the piece fields and try again.");
+  }
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    throw new HttpError(
+      500,
+      `The desk could not save that piece (${error.code}).`,
     );
   }
   throw error;

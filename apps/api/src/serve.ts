@@ -206,15 +206,22 @@ if (mysqlUrl) {
       } finally {
         await probe.$disconnect();
       }
-      runNode(packageFile("tsx", "dist/cli.mjs"), ["prisma/publishHouse.ts"]);
-      // Existing production DBs skip seed; always backfill empty AR/RU copy.
-      runNode(packageFile("tsx", "dist/cli.mjs"), [
+      for (const script of [
+        "prisma/publishHouse.ts",
         "prisma/applyStarterLocales.ts",
-      ]);
-      // Drop DB image URLs whose /api/v1/files uploads were wiped on redeploy.
-      runNode(packageFile("tsx", "dist/cli.mjs"), [
         "prisma/healMissingUploads.ts",
-      ]);
+      ] as const) {
+        try {
+          runNode(packageFile("tsx", "dist/cli.mjs"), [script]);
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : "Boot script failed.";
+          console.error(
+            `${script} did not finish. Continuing boot.`,
+            message.slice(0, 300),
+          );
+        }
+      }
       delete process.env.PERIS_DATABASE_ERROR;
     } catch (error) {
       const message = error instanceof Error ? error.message : "The database did not start.";
