@@ -192,7 +192,16 @@ if (mysqlUrl) {
               ? "Database has no categories. Seeding the catalog."
               : "Database has no policy pages. Seeding the house copy.",
           );
-          runNode(packageFile("tsx", "dist/cli.mjs"), ["prisma/seed.ts"]);
+          try {
+            runNode(packageFile("tsx", "dist/cli.mjs"), ["prisma/seed.ts"]);
+          } catch (error) {
+            const message =
+              error instanceof Error ? error.message : "Seed failed.";
+            console.error(
+              "Catalog seed did not finish. Continuing boot.",
+              message.slice(0, 300),
+            );
+          }
         }
       } finally {
         await probe.$disconnect();

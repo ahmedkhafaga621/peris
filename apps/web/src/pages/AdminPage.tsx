@@ -994,7 +994,6 @@ export function AdminProductsPage() {
                     styleCode: event.target.value,
                   }))
                 }
-                pattern="[A-Za-z0-9\\-]{2,40}"
                 title="Letters, numbers, and hyphens only"
                 placeholder="e.g. PR-104"
                 required

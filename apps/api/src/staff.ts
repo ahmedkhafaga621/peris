@@ -3,7 +3,7 @@ import type { Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
-import type { OrderStatus, Prisma } from "@prisma/client";
+import { Prisma, type OrderStatus } from "@prisma/client";
 import { HttpError } from "./cart.js";
 import { prisma } from "./db.js";
 import { fulfillmentLabel, nextSteps } from "./fulfillment.js";
@@ -362,70 +362,75 @@ export async function createStaffProduct(req: Request, res: Response) {
 
   const colorByName = new Map(colors.map((color) => [color.name, color]));
 
-  const product = await prisma.$transaction(async (tx) => {
-    const created = await tx.product.create({
-      data: {
-        name: input.name,
-        nameAr: input.nameAr?.trim() || null,
-        nameRu: input.nameRu?.trim() || null,
-        slug,
-        styleCode,
-        description: input.description,
-        fabricDetails: input.fabric,
-        basePriceFils: selling.basePriceFils,
-        quoteRequired: selling.quoteRequired,
-        isPublished: input.isPublished,
-        isNew: input.isNew,
-        isBestseller: input.isBestseller,
-        isPlaceholder: false,
-      },
-    });
-    await tx.productCategory.create({
-      data: { productId: created.id, categoryId: category.id },
-    });
-    await tx.productImage.createMany({
-      data: input.images.map((image, index) => {
-        const colorName = image.colorName?.trim() || null;
-        const color =
-          (image.colorId
-            ? colors.find((row) => row.id === image.colorId)
-            : null) ??
-          (colorName ? colorByName.get(colorName) : null) ??
-          null;
-        return {
-          productId: created.id,
-          url: image.url,
-          alt: image.alt?.trim() || input.name,
-          position: image.position ?? "center",
-          sortOrder: index,
-          colorId: color?.id ?? null,
-        };
-      }),
-    });
-    if (lengths.length) {
-      await tx.productLength.createMany({
-        data: lengths.map((length) => ({
-          productId: created.id,
-          lengthOptionId: length.id,
-        })),
+  let product;
+  try {
+    product = await prisma.$transaction(async (tx) => {
+      const created = await tx.product.create({
+        data: {
+          name: input.name,
+          nameAr: input.nameAr?.trim() || null,
+          nameRu: input.nameRu?.trim() || null,
+          slug,
+          styleCode,
+          description: input.description,
+          fabricDetails: input.fabric,
+          basePriceFils: selling.basePriceFils,
+          quoteRequired: selling.quoteRequired,
+          isPublished: input.isPublished,
+          isNew: input.isNew,
+          isBestseller: input.isBestseller,
+          isPlaceholder: false,
+        },
       });
-    }
-    await tx.productVariant.createMany({
-      data: colors.flatMap((color) =>
-        sizes.map((size) => ({
-          productId: created.id,
-          sku: `${styleCode}-${color.name}-${size.code}`
-            .toUpperCase()
-            .replace(/\s+/g, ""),
-          colorId: color.id,
-          sizeId: size.id,
-          fabricId: fabricRow.id,
-          stockOnHand: 8,
-        })),
-      ),
+      await tx.productCategory.create({
+        data: { productId: created.id, categoryId: category.id },
+      });
+      await tx.productImage.createMany({
+        data: input.images.map((image, index) => {
+          const colorName = image.colorName?.trim() || null;
+          const color =
+            (image.colorId
+              ? colors.find((row) => row.id === image.colorId)
+              : null) ??
+            (colorName ? colorByName.get(colorName) : null) ??
+            null;
+          return {
+            productId: created.id,
+            url: image.url,
+            alt: image.alt?.trim() || input.name,
+            position: image.position ?? "center",
+            sortOrder: index,
+            colorId: color?.id ?? null,
+          };
+        }),
+      });
+      if (lengths.length) {
+        await tx.productLength.createMany({
+          data: lengths.map((length) => ({
+            productId: created.id,
+            lengthOptionId: length.id,
+          })),
+        });
+      }
+      await tx.productVariant.createMany({
+        data: colors.flatMap((color) =>
+          sizes.map((size) => ({
+            productId: created.id,
+            sku: `${styleCode}-${color.id.slice(-6)}-${size.code}`
+              .toUpperCase()
+              .replace(/\s+/g, ""),
+            colorId: color.id,
+            sizeId: size.id,
+            fabricId: fabricRow.id,
+            stockOnHand: 8,
+          })),
+        ),
+      });
+      return created;
     });
-    return created;
-  });
+  } catch (error) {
+    throwDeskPrisma(error, "That style code or stock line is already on the desk.");
+  }
 
   await prisma.auditLog.create({
     data: {
@@ -501,6 +506,25 @@ function readSellingPrice(priceFils: number | null | undefined) {
   if (priceFils % 100 !== 0)
     throw new HttpError(400, "Enter the price in whole dirhams.");
   return { basePriceFils: priceFils, quoteRequired: false };
+}
+
+function throwDeskPrisma(error: unknown, conflictMessage: string): never {
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002"
+  ) {
+    throw new HttpError(409, conflictMessage);
+  }
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2003"
+  ) {
+    throw new HttpError(
+      409,
+      "A color, size, or fabric on this piece is missing from the desk.",
+    );
+  }
+  throw error;
 }
 
 export async function updateStaffProduct(
@@ -1162,18 +1186,22 @@ export async function addStaffProductColor(
   });
   if (!sizes.length) throw new HttpError(409, "Add a size before adding a color.");
 
-  await prisma.productVariant.createMany({
-    data: sizes.map((size) => ({
-      productId: existing.id,
-      sku: `${existing.styleCode}-${color.name}-${size.code}`
-        .toUpperCase()
-        .replace(/\s+/g, ""),
-      colorId: color.id,
-      sizeId: size.id,
-      fabricId: fabricRow.id,
-      stockOnHand: 8,
-    })),
-  });
+  try {
+    await prisma.productVariant.createMany({
+      data: sizes.map((size) => ({
+        productId: existing.id,
+        sku: `${existing.styleCode}-${color.id.slice(-6)}-${size.code}`
+          .toUpperCase()
+          .replace(/\s+/g, ""),
+        colorId: color.id,
+        sizeId: size.id,
+        fabricId: fabricRow.id,
+        stockOnHand: 8,
+      })),
+    });
+  } catch (error) {
+    throwDeskPrisma(error, "That color stock is already on the piece.");
+  }
 
   await prisma.auditLog.create({
     data: {
@@ -12220,7 +12248,7 @@ function presentStaffProduct(product: {
     { id: string; name: string; nameAr?: string; nameRu?: string; hex: string }
   >();
   for (const variant of product.variants ?? []) {
-    if (!variant.color.isActive) continue;
+    if (!variant.color?.isActive) continue;
     colors.set(variant.color.id, {
       id: variant.color.id,
       name: variant.color.name,
