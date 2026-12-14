@@ -595,6 +595,23 @@ function throwDeskPrisma(error: unknown, conflictMessage: string): never {
       "A color, size, or fabric on this piece is missing from the desk.",
     );
   }
+  if (code === "P2000") {
+    const column =
+      error &&
+      typeof error === "object" &&
+      "meta" in error &&
+      error.meta &&
+      typeof error.meta === "object" &&
+      "column_name" in error.meta
+        ? String((error.meta as { column_name: unknown }).column_name)
+        : "";
+    throw new HttpError(
+      400,
+      column && column !== "(not available)" && column !== "="
+        ? `That ${column} line is too long for the desk.`
+        : "One of the piece fields is too long for the desk.",
+    );
+  }
   if (code) {
     throw new HttpError(500, `The desk could not save that piece (${code}).`);
   }

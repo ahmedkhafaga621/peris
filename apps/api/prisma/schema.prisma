@@ -243,10 +243,10 @@ model Category {
   nameAr         String?
   nameRu         String?
   slug           String            @unique
-  description    String
-  descriptionAr  String?
-  descriptionRu  String?
-  imageUrl       String?
+  description    String            @db.Text
+  descriptionAr  String?           @db.Text
+  descriptionRu  String?           @db.Text
+  imageUrl       String?           @db.Text
   sortOrder      Int               @default(0)
   isPublished    Boolean           @default(true)
   parent         Category?         @relation("CategoryTree", fields: [parentId], references: [id])
@@ -262,10 +262,10 @@ model Product {
   nameRu         String?
   slug           String            @unique
   styleCode      String            @unique
-  description    String
-  descriptionAr  String?
-  descriptionRu  String?
-  fabricDetails  String
+  description    String            @db.Text
+  descriptionAr  String?           @db.Text
+  descriptionRu  String?           @db.Text
+  fabricDetails  String            @db.Text
   productType    ProductType       @default(READY_TO_WEAR)
   basePriceFils  Int
   compareAtFils  Int?
@@ -301,8 +301,8 @@ model ProductImage {
   id        String  @id @default(cuid())
   productId String
   colorId   String?
-  url       String
-  alt       String
+  url       String  @db.Text
+  alt       String  @db.Text
   sortOrder Int     @default(0)
   position  String?
   product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -335,8 +335,8 @@ model Size {
 model Fabric {
   id           String           @id @default(cuid())
   name         String           @unique
-  description  String?
-  imageUrl     String?
+  description  String?          @db.Text
+  imageUrl     String?          @db.Text
   sortOrder    Int              @default(0)
   isActive     Boolean          @default(true)
   isCommission Boolean          @default(false)
@@ -664,11 +664,11 @@ model CmsPage {
   id        String     @id @default(cuid())
   slug      String     @unique
   title     String
-  body      String
+  body      String     @db.Text
   titleAr   String?
-  bodyAr    String?
+  bodyAr    String?    @db.Text
   titleRu   String?
-  bodyRu    String?
+  bodyRu    String?    @db.Text
   status    PageStatus @default(PENDING_APPROVAL)
 }
 
