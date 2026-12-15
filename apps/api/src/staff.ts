@@ -15,6 +15,7 @@ import {
   localizedFieldsFromSetting,
   localizedLineSchema,
   parseLocale,
+  unwrapStoredLine,
 } from "./i18n.js";
 
 export { parseLocale };
@@ -849,12 +850,18 @@ export async function updateStaffDescription(
   const input = descriptionSchema.parse(req.body);
   const existing = await prisma.product.findUnique({ where: { id } });
   if (!existing) throw new HttpError(404, "That piece is not on the desk.");
-  const descriptionAr = input.descriptionAr?.trim() || null;
-  const descriptionRu = input.descriptionRu?.trim() || null;
+  const descriptionAr =
+    input.descriptionAr !== undefined
+      ? input.descriptionAr.trim() || null
+      : existing.descriptionAr;
+  const descriptionRu =
+    input.descriptionRu !== undefined
+      ? input.descriptionRu.trim() || null
+      : existing.descriptionRu;
   if (
     existing.description === input.description &&
-    (existing.descriptionAr || null) === descriptionAr &&
-    (existing.descriptionRu || null) === descriptionRu
+    (existing.descriptionAr || null) === (descriptionAr || null) &&
+    (existing.descriptionRu || null) === (descriptionRu || null)
   )
     return presentedProduct(existing.id);
   const product = await prisma.product.update({
@@ -2505,17 +2512,8 @@ export async function updateStaffMaintenance(req: Request, res: Response) {
 const houseHours = "Daily from 10:00 AM to 10:00 PM.";
 
 function readHours(value: unknown) {
-  if (
-    !value ||
-    typeof value !== "object" ||
-    Array.isArray(value) ||
-    !("line" in value)
-  )
-    return houseHours;
-  const line = value.line;
-  return typeof line === "string" && line.trim().length >= 8
-    ? line
-    : houseHours;
+  const line = unwrapStoredLine(value);
+  return line && line.length >= 8 ? line : houseHours;
 }
 
 export async function publicHours() {
@@ -2575,17 +2573,8 @@ const houseAddress =
   "Boutique M01, 3 Floor, Abu Hail Center, Dubai, United Arab Emirates.";
 
 function readAddress(value: unknown) {
-  if (
-    !value ||
-    typeof value !== "object" ||
-    Array.isArray(value) ||
-    !("line" in value)
-  )
-    return houseAddress;
-  const line = value.line;
-  return typeof line === "string" && line.trim().length >= 8
-    ? line
-    : houseAddress;
+  const line = unwrapStoredLine(value);
+  return line && line.length >= 8 ? line : houseAddress;
 }
 
 export async function publicAddress() {
@@ -2649,17 +2638,11 @@ function usablePhone(line: string) {
 }
 
 function readPhone(value: unknown) {
-  if (
-    !value ||
-    typeof value !== "object" ||
-    Array.isArray(value) ||
-    !("line" in value)
-  )
-    return housePhone;
-  const line = value.line;
-  if (typeof line !== "string") return housePhone;
-  const trimmed = line.trim();
-  return trimmed.length >= 8 && trimmed.length <= 40 && usablePhone(trimmed)
+  const trimmed = unwrapStoredLine(value);
+  return trimmed &&
+    trimmed.length >= 8 &&
+    trimmed.length <= 40 &&
+    usablePhone(trimmed)
     ? trimmed
     : housePhone;
 }
@@ -2738,17 +2721,8 @@ function usableInstagram(line: string) {
 }
 
 function readInstagram(value: unknown) {
-  if (
-    !value ||
-    typeof value !== "object" ||
-    Array.isArray(value) ||
-    !("line" in value)
-  )
-    return houseInstagram;
-  const line = value.line;
-  if (typeof line !== "string") return houseInstagram;
-  const trimmed = line.trim();
-  return trimmed.length <= 120 && usableInstagram(trimmed)
+  const trimmed = unwrapStoredLine(value);
+  return trimmed && trimmed.length <= 120 && usableInstagram(trimmed)
     ? trimmed
     : houseInstagram;
 }
@@ -2824,17 +2798,8 @@ function usableFacebook(line: string) {
 }
 
 function readFacebook(value: unknown) {
-  if (
-    !value ||
-    typeof value !== "object" ||
-    Array.isArray(value) ||
-    !("line" in value)
-  )
-    return houseFacebook;
-  const line = value.line;
-  if (typeof line !== "string") return houseFacebook;
-  const trimmed = line.trim();
-  return trimmed.length <= 120 && usableFacebook(trimmed)
+  const trimmed = unwrapStoredLine(value);
+  return trimmed && trimmed.length <= 120 && usableFacebook(trimmed)
     ? trimmed
     : houseFacebook;
 }
@@ -2914,17 +2879,10 @@ function usableMaps(line: string) {
 }
 
 function readMaps(value: unknown) {
-  if (
-    !value ||
-    typeof value !== "object" ||
-    Array.isArray(value) ||
-    !("line" in value)
-  )
-    return houseMaps;
-  const line = value.line;
-  if (typeof line !== "string") return houseMaps;
-  const trimmed = line.trim();
-  return trimmed.length <= 200 && usableMaps(trimmed) ? trimmed : houseMaps;
+  const trimmed = unwrapStoredLine(value);
+  return trimmed && trimmed.length <= 200 && usableMaps(trimmed)
+    ? trimmed
+    : houseMaps;
 }
 
 export async function publicMaps() {
@@ -2989,17 +2947,10 @@ function usableParent(line: string) {
 }
 
 function readParent(value: unknown) {
-  if (
-    !value ||
-    typeof value !== "object" ||
-    Array.isArray(value) ||
-    !("line" in value)
-  )
-    return houseParent;
-  const line = value.line;
-  if (typeof line !== "string") return houseParent;
-  const trimmed = line.trim();
-  return trimmed.length <= 40 && usableParent(trimmed) ? trimmed : houseParent;
+  const trimmed = unwrapStoredLine(value);
+  return trimmed && trimmed.length <= 40 && usableParent(trimmed)
+    ? trimmed
+    : houseParent;
 }
 
 export async function publicParent() {

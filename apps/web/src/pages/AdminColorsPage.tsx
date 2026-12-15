@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { adminFlash } from "@/lib/adminFlash";
 import { useSeo } from "@/lib/seo";
 import { AdminChrome } from "@/pages/AdminPage";
 import { staffFetch, useStaffSession } from "@/store/useStaffSession";
@@ -71,9 +72,20 @@ export function AdminColorsPage() {
         nameRu: draft.nameRu,
       }),
     })
-      .then((body) => rememberColor(body.color))
+      .then((body) => {
+        rememberColor(body.color);
+        adminFlash(
+          setNote,
+          body.color.isActive
+            ? `${body.color.name} is shown.`
+            : `${body.color.name} is hidden.`,
+        );
+      })
       .catch((error: unknown) =>
-        setNote(error instanceof Error ? error.message : "The color was not changed."),
+        adminFlash(
+          setNote,
+          error instanceof Error ? error.message : "The color was not changed.",
+        ),
       )
       .finally(() => setSaving(""));
   }
@@ -90,9 +102,17 @@ export function AdminColorsPage() {
         nameRu: draft.nameRu.trim(),
       }),
     })
-      .then((body) => rememberColor(body.color))
+      .then((body) => {
+        rememberColor(body.color);
+        adminFlash(setNote, `Locales saved for ${body.color.name}.`);
+      })
       .catch((error: unknown) =>
-        setNote(error instanceof Error ? error.message : "The color locales were not saved."),
+        adminFlash(
+          setNote,
+          error instanceof Error
+            ? error.message
+            : "The color locales were not saved.",
+        ),
       )
       .finally(() => setSaving(""));
   }
@@ -106,7 +126,11 @@ export function AdminColorsPage() {
           English stays the shop key. Add Arabic and Russian for the boutique pages. A hidden color leaves the piece page, the shop filters, and the bespoke color list.
         </p>
       </header>
-      {note ? <p className="notice">{note}</p> : null}
+      {note ? (
+        <p className="notice" role="alert" data-admin-flash>
+          {note}
+        </p>
+      ) : null}
       <section className="admin-create">
         <h2>Add a color</h2>
         <form
@@ -130,10 +154,13 @@ export function AdminColorsPage() {
                 setNameAr("");
                 setNameRu("");
                 setHex("#161616");
-                setNote(`${body.color.name} is on the desk.`);
+                adminFlash(setNote, `${body.color.name} is on the desk.`);
               })
               .catch((error: unknown) =>
-                setNote(error instanceof Error ? error.message : "The color was not saved."),
+                adminFlash(
+                  setNote,
+                  error instanceof Error ? error.message : "The color was not saved.",
+                ),
               )
               .finally(() => setCreating(false));
           }}

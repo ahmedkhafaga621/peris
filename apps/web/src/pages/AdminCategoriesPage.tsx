@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ImageUploadField } from "@/components/ImageUploadField";
 import { TrilingualFields } from "@/components/TrilingualFields";
 import { collections } from "@/data/catalog";
+import { adminFlash } from "@/lib/adminFlash";
 import { useSeo } from "@/lib/seo";
 import { AdminChrome } from "@/pages/AdminPage";
 import { staffFetch, useStaffSession } from "@/store/useStaffSession";
@@ -117,7 +118,11 @@ export function AdminCategoriesPage() {
           A hidden collection leaves the shop. The pieces stay published. The name and description appear on the collection tile. The photograph is the tile on the homepage.
         </p>
       </header>
-      {note ? <p className="notice">{note}</p> : null}
+      {note ? (
+        <p className="notice" role="alert" data-admin-flash>
+          {note}
+        </p>
+      ) : null}
       <section className="admin-create">
         <h2>Add a collection</h2>
         <form
@@ -261,7 +266,7 @@ export function AdminCategoriesPage() {
                     onClick={() => {
                       const name = draft.name.trim();
                       if (name.length < 2) {
-                        setNote("Write the collection name.");
+                        adminFlash(setNote, "Write the collection name.");
                         return;
                       }
                       setSaving(`${category.id}:name`);
@@ -281,8 +286,9 @@ export function AdminCategoriesPage() {
                             nameAr: body.category.nameAr || "",
                             nameRu: body.category.nameRu || "",
                           });
+                          adminFlash(setNote, `Name saved: ${body.category.name}`);
                         })
-                        .catch((error: unknown) => setNote(error instanceof Error ? error.message : "The name was not saved."))
+                        .catch((error: unknown) => adminFlash(setNote, error instanceof Error ? error.message : "The name was not saved."))
                         .finally(() => setSaving(""));
                     }}
                   >
@@ -306,7 +312,7 @@ export function AdminCategoriesPage() {
                     onClick={() => {
                       const description = draft.description.trim();
                       if (description.length < 8) {
-                        setNote("Write the description in a full sentence.");
+                        adminFlash(setNote, "Write the description in a full sentence.");
                         return;
                       }
                       setSaving(`${category.id}:line`);
@@ -326,8 +332,12 @@ export function AdminCategoriesPage() {
                             descriptionAr: body.category.descriptionAr || "",
                             descriptionRu: body.category.descriptionRu || "",
                           });
+                          adminFlash(
+                            setNote,
+                            `Description saved: ${body.category.description}`,
+                          );
                         })
-                        .catch((error: unknown) => setNote(error instanceof Error ? error.message : "The description was not saved."))
+                        .catch((error: unknown) => adminFlash(setNote, error instanceof Error ? error.message : "The description was not saved."))
                         .finally(() => setSaving(""));
                     }}
                   >
@@ -353,15 +363,16 @@ export function AdminCategoriesPage() {
                               item.id === body.category.id ? body.category : item,
                             ),
                           );
-                          setNote("Homepage tile saved.");
+                          adminFlash(setNote, "Homepage tile saved.");
                         })
                         .catch((error: unknown) =>
-                          setNote(
-                            error instanceof Error
-                              ? error.message
-                              : "The photograph was not saved.",
-                          ),
-                        )
+                        adminFlash(
+                          setNote,
+                          error instanceof Error
+                            ? error.message
+                            : "The photograph was not saved.",
+                        ),
+                      )
                         .finally(() => setSaving(""));
                     }}
                   />

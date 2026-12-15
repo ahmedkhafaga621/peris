@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { TrilingualFields } from "@/components/TrilingualFields";
 import { copyKeys } from "@/data/copyKeys";
+import { adminFlash } from "@/lib/adminFlash";
 import { useSeo } from "@/lib/seo";
 import { AdminChrome } from "@/pages/AdminPage";
 import { staffFetch, useStaffSession } from "@/store/useStaffSession";
@@ -61,7 +62,11 @@ export function AdminLanguagesPage() {
           English, Arabic, and Russian for the main storefront lines. Leave Arabic or Russian empty to keep English on the shop.
         </p>
       </header>
-      {note ? <p className="notice">{note}</p> : null}
+      {note ? (
+        <p className="notice" role="alert" data-admin-flash>
+          {note}
+        </p>
+      ) : null}
       <div className="stack-form" style={{ gap: 32, maxWidth: 820 }}>
         {copyKeys.map(({ key, label }) => {
           const entry = entries[key];
@@ -106,7 +111,7 @@ export function AdminLanguagesPage() {
                   const next = entries[key];
                   const line = next?.line.trim() ?? "";
                   if (!line) {
-                    setNote(`Write the English line for ${label}.`);
+                    adminFlash(setNote, `Write the English line for ${label}.`);
                     return;
                   }
                   setSaving(key);
@@ -128,10 +133,11 @@ export function AdminLanguagesPage() {
                           lineRu: body.lineRu || "",
                         },
                       }));
-                      setNote(`${label} saved.`);
+                      adminFlash(setNote, `${label} saved: ${body.line}`);
                     })
                     .catch((error: unknown) =>
-                      setNote(
+                      adminFlash(
+                        setNote,
                         error instanceof Error
                           ? error.message
                           : `${label} was not saved.`,

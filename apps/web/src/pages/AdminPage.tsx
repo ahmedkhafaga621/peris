@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation } from "react-router-dom";
 import { formatAed } from "@peris/shared";
 import { ImageUploadField } from "@/components/ImageUploadField";
 import { TrilingualFields } from "@/components/TrilingualFields";
+import { adminFlash } from "@/lib/adminFlash";
 import { useSeo } from "@/lib/seo";
 import {
   bootstrapStaff,
@@ -876,7 +877,11 @@ export function AdminProductsPage() {
           code appears on the piece page. Prices already include 5% VAT.
         </p>
       </header>
-      {note ? <p className="notice">{note}</p> : null}
+      {note ? (
+        <p className="notice" role="alert" data-admin-flash>
+          {note}
+        </p>
+      ) : null}
       <section className="admin-create">
         <details>
         <summary>
@@ -902,25 +907,25 @@ export function AdminProductsPage() {
             if (rawPrice) {
               const price = Number(rawPrice);
               if (!Number.isInteger(price) || price < 1) {
-                setNote("Enter the price in whole dirhams.");
+                adminFlash(setNote, "Enter the price in whole dirhams.");
                 return;
               }
               priceFils = price * 100;
             }
             if (name.length < 2) {
-              setNote("Enter a name of at least 2 characters.");
+              adminFlash(setNote, "Enter a name of at least 2 characters.");
               return;
             }
             if (!fabricId) {
-              setNote("Choose a fabric.");
+              adminFlash(setNote, "Choose a fabric.");
               return;
             }
             if (description.length < 8) {
-              setNote("Write a description of at least 8 characters.");
+              adminFlash(setNote, "Write a description of at least 8 characters.");
               return;
             }
             if (!createForm.colorNames.length) {
-              setNote("Choose at least one color.");
+              adminFlash(setNote, "Choose at least one color.");
               return;
             }
             if (!createForm.images.length) {
@@ -928,7 +933,7 @@ export function AdminProductsPage() {
               return;
             }
             if (alt.length < 8) {
-              setNote("Write a photograph line of at least 8 characters.");
+              adminFlash(setNote, "Write a photograph line of at least 8 characters.");
               return;
             }
             setCreating(true);
@@ -1508,7 +1513,7 @@ export function AdminProductsPage() {
                     onClick={() => {
                       const styleCode = draft.styleCode.trim();
                       if (!/^[A-Za-z0-9-]{2,40}$/.test(styleCode)) {
-                        setNote("Use letters, numbers, and hyphens.");
+                        adminFlash(setNote, "Use letters, numbers, and hyphens.");
                         return;
                       }
                       setSaving(`${product.id}:style`);
@@ -1533,9 +1538,11 @@ export function AdminProductsPage() {
                               styleCode: body.product.styleCode,
                             },
                           }));
+                        adminFlash(setNote, `Style code saved: ${body.product.styleCode}`);
                         })
                         .catch((error: unknown) =>
-                          setNote(
+                          adminFlash(
+                            setNote,
                             error instanceof Error
                               ? error.message
                               : "The style code was not saved.",
@@ -1579,7 +1586,7 @@ export function AdminProductsPage() {
                     onClick={() => {
                       const name = draft.name.trim();
                       if (name.length < 2) {
-                        setNote("Write the piece name.");
+                        adminFlash(setNote, "Write the piece name.");
                         return;
                       }
                       setSaving(`${product.id}:name`);
@@ -1610,9 +1617,11 @@ export function AdminProductsPage() {
                               nameRu: body.product.nameRu || "",
                             },
                           }));
+                        adminFlash(setNote, `Name saved: ${body.product.name}`);
                         })
                         .catch((error: unknown) =>
-                          setNote(
+                          adminFlash(
+                            setNote,
                             error instanceof Error
                               ? error.message
                               : "The name was not saved.",
@@ -1675,9 +1684,11 @@ export function AdminProductsPage() {
                               position: body.product.position,
                             },
                           }));
+                        adminFlash(setNote, `Photograph line saved: ${body.product.alt}`);
                         })
                         .catch((error: unknown) =>
-                          setNote(
+                          adminFlash(
+                            setNote,
                             error instanceof Error
                               ? error.message
                               : "The photograph line was not saved.",
@@ -1720,7 +1731,7 @@ export function AdminProductsPage() {
                         position !== "center" &&
                         position !== "center bottom"
                       ) {
-                        setNote("Choose where the photograph sits.");
+                        adminFlash(setNote, "Choose where the photograph sits.");
                         return;
                       }
                       setSaving(`${product.id}:place`);
@@ -1745,9 +1756,11 @@ export function AdminProductsPage() {
                               position: body.product.position,
                             },
                           }));
+                        adminFlash(setNote, `Photograph place saved: ${body.product.position}`);
                         })
                         .catch((error: unknown) =>
-                          setNote(
+                          adminFlash(
+                            setNote,
                             error instanceof Error
                               ? error.message
                               : "The photograph place was not saved.",
@@ -1782,7 +1795,7 @@ export function AdminProductsPage() {
                     onClick={() => {
                       const description = draft.description.trim();
                       if (description.length < 8) {
-                        setNote("Write the description in a full sentence.");
+                        adminFlash(setNote, "Write the description in a full sentence.");
                         return;
                       }
                       setSaving(`${product.id}:description`);
@@ -1807,9 +1820,11 @@ export function AdminProductsPage() {
                               description: body.product.description,
                             },
                           }));
+                        adminFlash(setNote, `Description saved: ${body.product.description}`);
                         })
                         .catch((error: unknown) =>
-                          setNote(
+                          adminFlash(
+                            setNote,
                             error instanceof Error
                               ? error.message
                               : "The description was not saved.",
@@ -1844,7 +1859,7 @@ export function AdminProductsPage() {
                     onClick={() => {
                       const fabric = draft.fabric.trim();
                       if (fabric.length < 2) {
-                        setNote("Write the fabric in a short line.");
+                        adminFlash(setNote, "Write the fabric in a short line.");
                         return;
                       }
                       setSaving(`${product.id}:fabric`);
@@ -1869,9 +1884,11 @@ export function AdminProductsPage() {
                               fabric: body.product.fabric,
                             },
                           }));
+                        adminFlash(setNote, `Fabric saved: ${body.product.fabric}`);
                         })
                         .catch((error: unknown) =>
-                          setNote(
+                          adminFlash(
+                            setNote,
                             error instanceof Error
                               ? error.message
                               : "The fabric was not saved.",
@@ -1926,7 +1943,7 @@ export function AdminProductsPage() {
                       if (rawPrice) {
                         const amount = Number(rawPrice);
                         if (!Number.isInteger(amount) || amount < 1) {
-                          setNote("Enter the price in whole dirhams.");
+                          adminFlash(setNote, "Enter the price in whole dirhams.");
                           return;
                         }
                         priceFils = amount * 100;
@@ -1967,9 +1984,18 @@ export function AdminProductsPage() {
                               position: body.product.position,
                             },
                           }));
+                          adminFlash(
+                            setNote,
+                            `Piece saved: ${body.product.name}${
+                              body.product.priceFils != null
+                                ? ` — ${draftPrice(body.product.priceFils)} AED`
+                                : ""
+                            }`,
+                          );
                         })
                         .catch((error: unknown) =>
-                          setNote(
+                          adminFlash(
+                            setNote,
                             error instanceof Error
                               ? error.message
                               : "The piece was not saved.",
@@ -2012,11 +2038,11 @@ export function AdminProductsPage() {
                         (!Number.isInteger(Number(trimmed)) ||
                           Number(trimmed) < 1)
                       ) {
-                        setNote("Enter the previous price in whole dirhams.");
+                        adminFlash(setNote, "Enter the previous price in whole dirhams.");
                         return;
                       }
                       if (product.priceFils == null) {
-                        setNote("Set a selling price before a previous price.");
+                        adminFlash(setNote, "Set a selling price before a previous price.");
                         return;
                       }
                       if (
@@ -2052,9 +2078,11 @@ export function AdminProductsPage() {
                               ),
                             },
                           }));
+                        adminFlash(setNote, `Previous price saved.`);
                         })
                         .catch((error: unknown) =>
-                          setNote(
+                          adminFlash(
+                            setNote,
                             error instanceof Error
                               ? error.message
                               : "The previous price was not saved.",

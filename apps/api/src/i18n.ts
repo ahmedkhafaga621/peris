@@ -39,6 +39,10 @@ function coerceJsonObject(value: unknown): Record<string, unknown> | null {
 }
 
 export function readLocalizedRaw(value: unknown): LocalizedLine | null {
+  if (typeof value === "string") {
+    const line = value.trim();
+    return line ? { line } : null;
+  }
   const obj = coerceJsonObject(value);
   if (!obj || typeof obj.line !== "string") return null;
   const lineAr = obj.lineAr;
@@ -48,6 +52,11 @@ export function readLocalizedRaw(value: unknown): LocalizedLine | null {
     lineAr: typeof lineAr === "string" ? lineAr.trim() : undefined,
     lineRu: typeof lineRu === "string" ? lineRu.trim() : undefined,
   };
+}
+
+/** Accept both `{ line }` objects and plain strings written by Settings. */
+export function unwrapStoredLine(value: unknown): string | null {
+  return readLocalizedRaw(value)?.line || null;
 }
 
 /** Prefer DB locales; fall back to starter copy when empty or copied English. */

@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import { prisma } from "./db.js";
 import { HttpError } from "./cart.js";
+import { mergeLocalizedValue } from "./i18n.js";
 import { requireStaff } from "./staff.js";
 import { publicImageUrl } from "./uploads.js";
 
@@ -344,6 +345,17 @@ export async function readAdminSettings(req: Request, res: Response) {
   return publicStoreSettings();
 }
 
+/** Keys shared with House copy desk — stored as `{ line, lineAr?, lineRu? }`. */
+const localizedLineSettingKeys = new Set<keyof StoreSettings>([
+  "phone",
+  "address",
+  "hours",
+  "instagram",
+  "facebook",
+  "maps",
+  "parent",
+]);
+
 export async function writeAdminSettings(req: Request, res: Response) {
   const actor = await requireStaff(req, res, "settings.write");
   if (!actor) return null;
@@ -354,8 +366,19 @@ export async function writeAdminSettings(req: Request, res: Response) {
   });
 
   await prisma.$transaction(async (tx) => {
+    const existingRows = await tx.storeSetting.findMany({
+      where: { key: { in: [...adminSettingsKeys] } },
+    });
+    const existingByKey = Object.fromEntries(
+      existingRows.map((row) => [row.key, row.value]),
+    );
+
     for (const key of adminSettingsKeys) {
-      const value = merged[key];
+      const next = merged[key];
+      const value =
+        localizedLineSettingKeys.has(key) && typeof next === "string"
+          ? mergeLocalizedValue(existingByKey[key], { line: next })
+          : next;
       await tx.storeSetting.upsert({
         where: { key },
         update: { value },

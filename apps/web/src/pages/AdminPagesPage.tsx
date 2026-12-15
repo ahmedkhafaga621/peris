@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { TrilingualFields } from "@/components/TrilingualFields";
+import { adminFlash } from "@/lib/adminFlash";
 import { useSeo } from "@/lib/seo";
 import { AdminChrome } from "@/pages/AdminPage";
 import { staffFetch, useStaffSession } from "@/store/useStaffSession";
@@ -75,9 +76,15 @@ export function AdminPagesPage() {
     })
       .then((body) => {
         setPages((current) => current.map((item) => (item.id === body.page.id ? body.page : item)));
+        adminFlash(
+          setNote,
+          body.page.shown
+            ? `Draft shown: ${body.page.title}`
+            : `Draft hidden: ${body.page.title}`,
+        );
       })
       .catch((error: unknown) =>
-        setNote(error instanceof Error ? error.message : "The draft was not changed."),
+        adminFlash(setNote, error instanceof Error ? error.message : "The draft was not changed."),
       )
       .finally(() => setSaving(""));
   }
@@ -91,7 +98,11 @@ export function AdminPagesPage() {
           Edit each policy in English, Arabic, and Russian. Empty Arabic or Russian falls back to English on the shop.
         </p>
       </header>
-      {note ? <p className="notice">{note}</p> : null}
+      {note ? (
+        <p className="notice" role="alert" data-admin-flash>
+          {note}
+        </p>
+      ) : null}
       <div className="stack-form" style={{ gap: 36 }}>
         {pages.length === 0 ? <p>No draft is on the desk.</p> : null}
         {pages.map((page) => {
@@ -122,7 +133,7 @@ export function AdminPagesPage() {
                 disabled={saving === `${page.id}:title`}
                 onClick={() => {
                   if (draft.title.trim().length < 2) {
-                    setNote("Write the draft title.");
+                    adminFlash(setNote, "Write the draft title.");
                     return;
                   }
                   setSaving(`${page.id}:title`);
@@ -147,9 +158,13 @@ export function AdminPagesPage() {
                         titleAr: body.page.titleAr || "",
                         titleRu: body.page.titleRu || "",
                       });
+                      adminFlash(setNote, `Title saved: ${body.page.title}`);
                     })
                     .catch((error: unknown) =>
-                      setNote(error instanceof Error ? error.message : "The title was not saved."),
+                      adminFlash(
+                        setNote,
+                        error instanceof Error ? error.message : "The title was not saved.",
+                      ),
                     )
                     .finally(() => setSaving(""));
                 }}
@@ -173,7 +188,7 @@ export function AdminPagesPage() {
                   disabled={saving === `${page.id}:line`}
                   onClick={() => {
                     if (draft.body.trim().length < 8) {
-                      setNote("Write the draft in a full sentence.");
+                      adminFlash(setNote, "Write the draft in a full sentence.");
                       return;
                     }
                     setSaving(`${page.id}:line`);
@@ -198,10 +213,17 @@ export function AdminPagesPage() {
                           bodyAr: body.page.bodyAr || "",
                           bodyRu: body.page.bodyRu || "",
                         });
+                      adminFlash(
+                        setNote,
+                        `Wording saved: ${body.page.body.slice(0, 120)}${body.page.body.length > 120 ? "…" : ""}`,
+                      );
                       })
                       .catch((error: unknown) =>
-                        setNote(
-                          error instanceof Error ? error.message : "The wording was not saved.",
+                        adminFlash(
+                          setNote,
+                          error instanceof Error
+                            ? error.message
+                            : "The wording was not saved.",
                         ),
                       )
                       .finally(() => setSaving(""));

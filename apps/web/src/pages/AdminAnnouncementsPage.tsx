@@ -96,6 +96,7 @@ import {
   usableTailoring,
   usableWelcome,
 } from "@/data/site";
+import { adminFlash } from "@/lib/adminFlash";
 import { useSeo } from "@/lib/seo";
 import { AdminChrome } from "@/pages/AdminPage";
 import { staffFetch, useStaffSession } from "@/store/useStaffSession";
@@ -1277,7 +1278,11 @@ export function AdminAnnouncementsPage() {
           address.
         </p>
       </header>
-      {note ? <p className="notice">{note}</p> : null}
+      {note ? (
+        <p className="notice" role="alert" data-admin-flash>
+          {note}
+        </p>
+      ) : null}
       <table className="admin-table">
         <thead>
           <tr>
@@ -1333,7 +1338,7 @@ export function AdminAnnouncementsPage() {
                       const next = lines[notice.id] ?? draft;
                       const message = next.message.trim();
                       if (message.length < 8) {
-                        setNote("Write the notice in a full sentence.");
+                        adminFlash(setNote, "Write the notice in a full sentence.");
                         return;
                       }
                       setSaving(`${notice.id}:line`);
@@ -1365,9 +1370,14 @@ export function AdminAnnouncementsPage() {
                               messageRu: body.announcement.messageRu || "",
                             },
                           }));
+                          adminFlash(
+                            setNote,
+                            `Notice saved: ${body.announcement.message}`,
+                          );
                         })
                         .catch((error: unknown) =>
-                          setNote(
+                          adminFlash(
+                            setNote,
                             error instanceof Error
                               ? error.message
                               : "The notice was not saved.",
@@ -1417,7 +1427,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = hours.trim();
                 if (line.length < 8) {
-                  setNote("Write the hours in a full sentence.");
+                  adminFlash(setNote, "Write the hours in a full sentence.");
                   return;
                 }
                 setSaving("hours");
@@ -1426,9 +1436,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setHours(body.line))
+                  .then((body) => {
+                    setHours(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The hours were not saved.",
@@ -1462,7 +1476,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = address.trim();
                 if (line.length < 8) {
-                  setNote("Write the address in a full sentence.");
+                  adminFlash(setNote, "Write the address in a full sentence.");
                   return;
                 }
                 setSaving("address");
@@ -1471,9 +1485,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setAddress(body.line))
+                  .then((body) => {
+                    setAddress(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The address was not saved.",
@@ -1512,7 +1530,7 @@ export function AdminAnnouncementsPage() {
                   digits.length < 8 ||
                   digits.length > 15
                 ) {
-                  setNote("Write the phone with the country code.");
+                  adminFlash(setNote, "Write the phone with the country code.");
                   return;
                 }
                 setSaving("phone");
@@ -1521,9 +1539,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setPhone(body.line))
+                  .then((body) => {
+                    setPhone(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The phone was not saved.",
@@ -1570,7 +1592,7 @@ export function AdminAnnouncementsPage() {
                   accepted = false;
                 }
                 if (!accepted) {
-                  setNote("Write the Instagram address.");
+                  adminFlash(setNote, "Write the Instagram address.");
                   return;
                 }
                 setSaving("instagram");
@@ -1579,9 +1601,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setInstagram(body.line))
+                  .then((body) => {
+                    setInstagram(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Instagram was not saved.",
@@ -1627,7 +1653,7 @@ export function AdminAnnouncementsPage() {
                   accepted = false;
                 }
                 if (!accepted) {
-                  setNote("Write the Facebook address.");
+                  adminFlash(setNote, "Write the Facebook address.");
                   return;
                 }
                 setSaving("facebook");
@@ -1636,9 +1662,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setFacebook(body.line))
+                  .then((body) => {
+                    setFacebook(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Facebook was not saved.",
@@ -1690,7 +1720,7 @@ export function AdminAnnouncementsPage() {
                   accepted = false;
                 }
                 if (!accepted) {
-                  setNote("Write the Google Maps address.");
+                  adminFlash(setNote, "Write the Google Maps address.");
                   return;
                 }
                 setSaving("maps");
@@ -1699,9 +1729,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setMaps(body.line))
+                  .then((body) => {
+                    setMaps(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The map was not saved.",
@@ -1735,7 +1769,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = parent.trim();
                 if (!/^[A-Za-z][A-Za-z .'-]{1,39}$/.test(line)) {
-                  setNote("Write the parent house.");
+                  adminFlash(setNote, "Write the parent house.");
                   return;
                 }
                 setSaving("parent");
@@ -1744,9 +1778,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setParent(body.line))
+                  .then((body) => {
+                    setParent(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The parent house was not saved.",
@@ -1780,7 +1818,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = story.trim();
                 if (!usableStory(line)) {
-                  setNote("Write the about story.");
+                  adminFlash(setNote, "Write the about story.");
                   return;
                 }
                 setSaving("story");
@@ -1789,9 +1827,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setStory(body.line))
+                  .then((body) => {
+                    setStory(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The about story was not saved.",
@@ -1825,7 +1867,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = welcome.trim();
                 if (!usableWelcome(line)) {
-                  setNote("Write the contact welcome.");
+                  adminFlash(setNote, "Write the contact welcome.");
                   return;
                 }
                 setSaving("welcome");
@@ -1834,9 +1876,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setWelcome(body.line))
+                  .then((body) => {
+                    setWelcome(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The contact welcome was not saved.",
@@ -1870,7 +1916,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = hero.trim();
                 if (!usableHero(line)) {
-                  setNote("Write the homepage line.");
+                  adminFlash(setNote, "Write the homepage line.");
                   return;
                 }
                 setSaving("hero");
@@ -1879,9 +1925,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setHero(body.line))
+                  .then((body) => {
+                    setHero(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The homepage line was not saved.",
@@ -1915,7 +1965,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = intro.trim();
                 if (!usableIntro(line)) {
-                  setNote("Write the homepage introduction.");
+                  adminFlash(setNote, "Write the homepage introduction.");
                   return;
                 }
                 setSaving("intro");
@@ -1924,9 +1974,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setIntro(body.line))
+                  .then((body) => {
+                    setIntro(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The homepage introduction was not saved.",
@@ -1960,7 +2014,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = heading.trim();
                 if (!usableHeading(line)) {
-                  setNote("Write the story heading.");
+                  adminFlash(setNote, "Write the story heading.");
                   return;
                 }
                 setSaving("heading");
@@ -1969,9 +2023,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setHeading(body.line))
+                  .then((body) => {
+                    setHeading(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The story heading was not saved.",
@@ -2005,7 +2063,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = fitting.trim();
                 if (!usableFitting(line)) {
-                  setNote("Write the fitting heading.");
+                  adminFlash(setNote, "Write the fitting heading.");
                   return;
                 }
                 setSaving("fitting");
@@ -2014,9 +2072,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setFitting(body.line))
+                  .then((body) => {
+                    setFitting(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The fitting heading was not saved.",
@@ -2050,7 +2112,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = tailoring.trim();
                 if (!usableTailoring(line)) {
-                  setNote("Write the tailoring title.");
+                  adminFlash(setNote, "Write the tailoring title.");
                   return;
                 }
                 setSaving("tailoring");
@@ -2059,9 +2121,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setTailoring(body.line))
+                  .then((body) => {
+                    setTailoring(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The tailoring title was not saved.",
@@ -2095,7 +2161,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = precision.trim();
                 if (!usablePrecision(line)) {
-                  setNote("Write the tailoring line.");
+                  adminFlash(setNote, "Write the tailoring line.");
                   return;
                 }
                 setSaving("precision");
@@ -2104,9 +2170,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setPrecision(body.line))
+                  .then((body) => {
+                    setPrecision(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The tailoring line was not saved.",
@@ -2140,7 +2210,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = premium.trim();
                 if (!usablePremium(line)) {
-                  setNote("Write the premium title.");
+                  adminFlash(setNote, "Write the premium title.");
                   return;
                 }
                 setSaving("premium");
@@ -2149,9 +2219,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setPremium(body.line))
+                  .then((body) => {
+                    setPremium(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The premium title was not saved.",
@@ -2185,7 +2259,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = handpick.trim();
                 if (!usableHandpick(line)) {
-                  setNote("Write the premium line.");
+                  adminFlash(setNote, "Write the premium line.");
                   return;
                 }
                 setSaving("handpick");
@@ -2194,9 +2268,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setHandpick(body.line))
+                  .then((body) => {
+                    setHandpick(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The premium line was not saved.",
@@ -2230,7 +2308,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = craftsmanship.trim();
                 if (!usableCraftsmanship(line)) {
-                  setNote("Write the craftsmanship title.");
+                  adminFlash(setNote, "Write the craftsmanship title.");
                   return;
                 }
                 setSaving("craftsmanship");
@@ -2242,9 +2320,13 @@ export function AdminAnnouncementsPage() {
                     body: JSON.stringify({ line }),
                   },
                 )
-                  .then((body) => setCraftsmanship(body.line))
+                  .then((body) => {
+                    setCraftsmanship(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The craftsmanship title was not saved.",
@@ -2278,7 +2360,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = detail.trim();
                 if (!usableDetail(line)) {
-                  setNote("Write the craftsmanship line.");
+                  adminFlash(setNote, "Write the craftsmanship line.");
                   return;
                 }
                 setSaving("detail");
@@ -2287,9 +2369,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setDetail(body.line))
+                  .then((body) => {
+                    setDetail(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The craftsmanship line was not saved.",
@@ -2323,7 +2409,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = sample.trim();
                 if (!usableSample(line)) {
-                  setNote("Write the sample notes.");
+                  adminFlash(setNote, "Write the sample notes.");
                   return;
                 }
                 setSaving("sample");
@@ -2332,9 +2418,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setSample(body.line))
+                  .then((body) => {
+                    setSample(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The sample notes were not saved.",
@@ -2368,7 +2458,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = hem.trim();
                 if (!usableHem(line)) {
-                  setNote("Write the first note.");
+                  adminFlash(setNote, "Write the first note.");
                   return;
                 }
                 setSaving("hem");
@@ -2377,9 +2467,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setHem(body.line))
+                  .then((body) => {
+                    setHem(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The first note was not saved.",
@@ -2413,7 +2507,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = sketch.trim();
                 if (!usableSketch(line)) {
-                  setNote("Write the second note.");
+                  adminFlash(setNote, "Write the second note.");
                   return;
                 }
                 setSaving("sketch");
@@ -2422,9 +2516,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setSketch(body.line))
+                  .then((body) => {
+                    setSketch(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The second note was not saved.",
@@ -2458,7 +2556,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = day.trim();
                 if (!usableDay(line)) {
-                  setNote("Write the third note.");
+                  adminFlash(setNote, "Write the third note.");
                   return;
                 }
                 setSaving("day");
@@ -2467,9 +2565,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setDay(body.line))
+                  .then((body) => {
+                    setDay(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The third note was not saved.",
@@ -2503,7 +2605,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = notes.trim();
                 if (!usableNotes(line)) {
-                  setNote("Write the notes heading.");
+                  adminFlash(setNote, "Write the notes heading.");
                   return;
                 }
                 setSaving("notes");
@@ -2512,9 +2614,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setNotes(body.line))
+                  .then((body) => {
+                    setNotes(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The notes heading was not saved.",
@@ -2548,7 +2654,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = list.trim();
                 if (!usableList(line)) {
-                  setNote("Write the notes line.");
+                  adminFlash(setNote, "Write the notes line.");
                   return;
                 }
                 setSaving("list");
@@ -2557,9 +2663,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setList(body.line))
+                  .then((body) => {
+                    setList(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The notes line was not saved.",
@@ -2593,7 +2703,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = footer.trim();
                 if (!usableFooter(line)) {
-                  setNote("Write the footer line.");
+                  adminFlash(setNote, "Write the footer line.");
                   return;
                 }
                 setSaving("footer");
@@ -2602,9 +2712,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setFooter(body.line))
+                  .then((body) => {
+                    setFooter(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The footer line was not saved.",
@@ -2638,7 +2752,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = ways.trim();
                 if (!usableWays(line)) {
-                  setNote("Write the collection heading.");
+                  adminFlash(setNote, "Write the collection heading.");
                   return;
                 }
                 setSaving("ways");
@@ -2647,9 +2761,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setWays(body.line))
+                  .then((body) => {
+                    setWays(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The collection heading was not saved.",
@@ -2683,7 +2801,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = pieces.trim();
                 if (!usablePieces(line)) {
-                  setNote("Write the pieces heading.");
+                  adminFlash(setNote, "Write the pieces heading.");
                   return;
                 }
                 setSaving("pieces");
@@ -2692,9 +2810,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setPieces(body.line))
+                  .then((body) => {
+                    setPieces(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The pieces heading was not saved.",
@@ -2728,7 +2850,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = follow.trim();
                 if (!usableFollow(line)) {
-                  setNote("Write the follow heading.");
+                  adminFlash(setNote, "Write the follow heading.");
                   return;
                 }
                 setSaving("follow");
@@ -2737,9 +2859,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setFollow(body.line))
+                  .then((body) => {
+                    setFollow(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The follow heading was not saved.",
@@ -2773,7 +2899,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = city.trim();
                 if (!usableCity(line)) {
-                  setNote("Write the city line.");
+                  adminFlash(setNote, "Write the city line.");
                   return;
                 }
                 setSaving("city");
@@ -2782,9 +2908,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setCity(body.line))
+                  .then((body) => {
+                    setCity(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The city line was not saved.",
@@ -2818,7 +2948,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = collect.trim();
                 if (!usableCollect(line)) {
-                  setNote("Write the collections eyebrow.");
+                  adminFlash(setNote, "Write the collections eyebrow.");
                   return;
                 }
                 setSaving("collect");
@@ -2827,9 +2957,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setCollect(body.line))
+                  .then((body) => {
+                    setCollect(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The collections eyebrow was not saved.",
@@ -2863,7 +2997,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = commission.trim();
                 if (!usableCommission(line)) {
-                  setNote("Write the commission eyebrow.");
+                  adminFlash(setNote, "Write the commission eyebrow.");
                   return;
                 }
                 setSaving("commission");
@@ -2872,9 +3006,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setCommission(body.line))
+                  .then((body) => {
+                    setCommission(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The commission eyebrow was not saved.",
@@ -2908,7 +3046,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = contactEyebrow.trim();
                 if (!usableContactEyebrow(line)) {
-                  setNote("Write the Contact page eyebrow.");
+                  adminFlash(setNote, "Write the Contact page eyebrow.");
                   return;
                 }
                 setSaving("contacteyebrow");
@@ -2917,9 +3055,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setContactEyebrow(body.line))
+                  .then((body) => {
+                    setContactEyebrow(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Contact eyebrow was not saved.",
@@ -2953,7 +3095,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = appointmentEyebrow.trim();
                 if (!usableAppointmentEyebrow(line)) {
-                  setNote("Write the Appointment eyebrow.");
+                  adminFlash(setNote, "Write the Appointment eyebrow.");
                   return;
                 }
                 setSaving("appointmenteyebrow");
@@ -2962,9 +3104,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setAppointmentEyebrow(body.line))
+                  .then((body) => {
+                    setAppointmentEyebrow(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Appointment eyebrow was not saved.",
@@ -2998,7 +3144,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = policyBanner.trim();
                 if (!usablePolicyBanner(line)) {
-                  setNote("Write the Policy draft banner.");
+                  adminFlash(setNote, "Write the Policy draft banner.");
                   return;
                 }
                 setSaving("policybanner");
@@ -3007,9 +3153,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setPolicyBanner(body.line))
+                  .then((body) => {
+                    setPolicyBanner(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Policy draft banner was not saved.",
@@ -3044,7 +3194,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = aboutAlt.trim();
                 if (!usableAboutAlt(line)) {
-                  setNote("Write the About page alt.");
+                  adminFlash(setNote, "Write the About page alt.");
                   return;
                 }
                 setSaving("aboutalt");
@@ -3053,9 +3203,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setAboutAlt(body.line))
+                  .then((body) => {
+                    setAboutAlt(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The About page alt was not saved.",
@@ -3090,7 +3244,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = storyAlt.trim();
                 if (!usableStoryAlt(line)) {
-                  setNote("Write the Homepage story alt.");
+                  adminFlash(setNote, "Write the Homepage story alt.");
                   return;
                 }
                 setSaving("storyalt");
@@ -3099,9 +3253,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setStoryAlt(body.line))
+                  .then((body) => {
+                    setStoryAlt(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Homepage story alt was not saved.",
@@ -3136,7 +3294,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = heroAlt.trim();
                 if (!usableHeroAlt(line)) {
-                  setNote("Write the Homepage hero alt.");
+                  adminFlash(setNote, "Write the Homepage hero alt.");
                   return;
                 }
                 setSaving("heroalt");
@@ -3145,9 +3303,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setHeroAlt(body.line))
+                  .then((body) => {
+                    setHeroAlt(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Homepage hero alt was not saved.",
@@ -3182,7 +3344,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = sizeGuideBanner.trim();
                 if (!usableSizeGuideBanner(line)) {
-                  setNote("Write the Size guide draft banner.");
+                  adminFlash(setNote, "Write the Size guide draft banner.");
                   return;
                 }
                 setSaving("sizeguidebanner");
@@ -3191,9 +3353,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setSizeGuideBanner(body.line))
+                  .then((body) => {
+                    setSizeGuideBanner(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Size guide draft banner was not saved.",
@@ -3228,7 +3394,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = appointmentPrefill.trim();
                 if (!usableAppointmentPrefill(line)) {
-                  setNote("Write the Appointment WhatsApp prefill.");
+                  adminFlash(setNote, "Write the Appointment WhatsApp prefill.");
                   return;
                 }
                 setSaving("appointmentprefill");
@@ -3240,9 +3406,13 @@ export function AdminAnnouncementsPage() {
                     body: JSON.stringify({ line }),
                   },
                 )
-                  .then((body) => setAppointmentPrefill(body.line))
+                  .then((body) => {
+                    setAppointmentPrefill(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Appointment WhatsApp prefill was not saved.",
@@ -3277,7 +3447,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = whatsAppPrefill.trim();
                 if (!usableWhatsAppPrefill(line)) {
-                  setNote("Write the WhatsApp prefill.");
+                  adminFlash(setNote, "Write the WhatsApp prefill.");
                   return;
                 }
                 setSaving("whatsappprefill");
@@ -3286,9 +3456,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setWhatsAppPrefill(body.line))
+                  .then((body) => {
+                    setWhatsAppPrefill(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The WhatsApp prefill was not saved.",
@@ -3323,7 +3497,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = searchSubmit.trim();
                 if (!usableSearchSubmit(line)) {
-                  setNote("Write the Search submit button.");
+                  adminFlash(setNote, "Write the Search submit button.");
                   return;
                 }
                 setSaving("searchsubmit");
@@ -3332,9 +3506,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setSearchSubmit(body.line))
+                  .then((body) => {
+                    setSearchSubmit(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Search submit button was not saved.",
@@ -3369,7 +3547,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = orderNow.trim();
                 if (!usableOrderNow(line)) {
-                  setNote("Write the Order Now label.");
+                  adminFlash(setNote, "Write the Order Now label.");
                   return;
                 }
                 setSaving("ordernow");
@@ -3378,9 +3556,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setOrderNow(body.line))
+                  .then((body) => {
+                    setOrderNow(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Order Now label was not saved.",
@@ -3415,7 +3597,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = orderPrefill.trim();
                 if (!usableOrderPrefill(line)) {
-                  setNote("Write the Order WhatsApp prefill.");
+                  adminFlash(setNote, "Write the Order WhatsApp prefill.");
                   return;
                 }
                 setSaving("orderprefill");
@@ -3424,9 +3606,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setOrderPrefill(body.line))
+                  .then((body) => {
+                    setOrderPrefill(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Order WhatsApp prefill was not saved.",
@@ -3461,7 +3647,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = bespokePrefill.trim();
                 if (!usableBespokePrefill(line)) {
-                  setNote("Write the Bespoke WhatsApp prefill.");
+                  adminFlash(setNote, "Write the Bespoke WhatsApp prefill.");
                   return;
                 }
                 setSaving("bespokeprefill");
@@ -3470,9 +3656,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setBespokePrefill(body.line))
+                  .then((body) => {
+                    setBespokePrefill(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Bespoke WhatsApp prefill was not saved.",
@@ -3507,7 +3697,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = orderHelpPrefill.trim();
                 if (!usableOrderHelpPrefill(line)) {
-                  setNote("Write the Order help WhatsApp prefill.");
+                  adminFlash(setNote, "Write the Order help WhatsApp prefill.");
                   return;
                 }
                 setSaving("orderhelpprefill");
@@ -3519,9 +3709,13 @@ export function AdminAnnouncementsPage() {
                     body: JSON.stringify({ line }),
                   },
                 )
-                  .then((body) => setOrderHelpPrefill(body.line))
+                  .then((body) => {
+                    setOrderHelpPrefill(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Order help WhatsApp prefill was not saved.",
@@ -3558,7 +3752,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = productPrefill.trim();
                 if (!usableProductPrefill(line)) {
-                  setNote("Write the Product WhatsApp prefill.");
+                  adminFlash(setNote, "Write the Product WhatsApp prefill.");
                   return;
                 }
                 setSaving("productprefill");
@@ -3570,9 +3764,13 @@ export function AdminAnnouncementsPage() {
                     body: JSON.stringify({ line }),
                   },
                 )
-                  .then((body) => setProductPrefill(body.line))
+                  .then((body) => {
+                    setProductPrefill(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Product WhatsApp prefill was not saved.",
@@ -3610,7 +3808,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = checkoutPrefill.trim();
                 if (!usableCheckoutPrefill(line)) {
-                  setNote("Write the Checkout WhatsApp prefill.");
+                  adminFlash(setNote, "Write the Checkout WhatsApp prefill.");
                   return;
                 }
                 setSaving("checkoutprefill");
@@ -3622,9 +3820,13 @@ export function AdminAnnouncementsPage() {
                     body: JSON.stringify({ line }),
                   },
                 )
-                  .then((body) => setCheckoutPrefill(body.line))
+                  .then((body) => {
+                    setCheckoutPrefill(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Checkout WhatsApp prefill was not saved.",
@@ -3662,7 +3864,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = bespokeSendPrefill.trim();
                 if (!usableBespokeSendPrefill(line)) {
-                  setNote("Write the Bespoke send WhatsApp prefill.");
+                  adminFlash(setNote, "Write the Bespoke send WhatsApp prefill.");
                   return;
                 }
                 setSaving("bespokesendprefill");
@@ -3674,9 +3876,13 @@ export function AdminAnnouncementsPage() {
                     body: JSON.stringify({ line }),
                   },
                 )
-                  .then((body) => setBespokeSendPrefill(body.line))
+                  .then((body) => {
+                    setBespokeSendPrefill(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Bespoke send WhatsApp prefill was not saved.",
@@ -3711,7 +3917,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = sendWhatsApp.trim();
                 if (!usableSendWhatsApp(line)) {
-                  setNote("Write the Send on WhatsApp label.");
+                  adminFlash(setNote, "Write the Send on WhatsApp label.");
                   return;
                 }
                 setSaving("sendwhatsapp");
@@ -3720,9 +3926,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setSendWhatsApp(body.line))
+                  .then((body) => {
+                    setSendWhatsApp(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Send on WhatsApp label was not saved.",
@@ -3757,7 +3967,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = askPiece.trim();
                 if (!usableAskPiece(line)) {
-                  setNote("Write the Ask about this piece on WhatsApp label.");
+                  adminFlash(setNote, "Write the Ask about this piece on WhatsApp label.");
                   return;
                 }
                 setSaving("askpiece");
@@ -3766,9 +3976,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setAskPiece(body.line))
+                  .then((body) => {
+                    setAskPiece(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Ask about this piece on WhatsApp label was not saved.",
@@ -3803,7 +4017,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = tellBoutique.trim();
                 if (!usableTellBoutique(line)) {
-                  setNote("Write the Tell the boutique on WhatsApp label.");
+                  adminFlash(setNote, "Write the Tell the boutique on WhatsApp label.");
                   return;
                 }
                 setSaving("tellboutique");
@@ -3812,9 +4026,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setTellBoutique(body.line))
+                  .then((body) => {
+                    setTellBoutique(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Tell the boutique on WhatsApp label was not saved.",
@@ -3849,7 +4067,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = waBoutique.trim();
                 if (!usableWaBoutique(line)) {
-                  setNote("Write the WhatsApp the boutique label.");
+                  adminFlash(setNote, "Write the WhatsApp the boutique label.");
                   return;
                 }
                 setSaving("waboutique");
@@ -3858,9 +4076,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setWaBoutique(body.line))
+                  .then((body) => {
+                    setWaBoutique(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The WhatsApp the boutique label was not saved.",
@@ -3895,7 +4117,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = searchPieces.trim();
                 if (!usableSearchPieces(line)) {
-                  setNote("Write the Search pieces placeholder.");
+                  adminFlash(setNote, "Write the Search pieces placeholder.");
                   return;
                 }
                 setSaving("searchpieces");
@@ -3904,9 +4126,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setSearchPieces(body.line))
+                  .then((body) => {
+                    setSearchPieces(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Search pieces placeholder was not saved.",
@@ -3941,7 +4167,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = searchHouse.trim();
                 if (!usableSearchHouse(line)) {
-                  setNote("Write the Search the house label.");
+                  adminFlash(setNote, "Write the Search the house label.");
                   return;
                 }
                 setSaving("searchhouse");
@@ -3950,9 +4176,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setSearchHouse(body.line))
+                  .then((body) => {
+                    setSearchHouse(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Search the house label was not saved.",
@@ -3987,7 +4217,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = searchIcon.trim();
                 if (!usableSearchIcon(line)) {
-                  setNote("Write the Header Search icon label.");
+                  adminFlash(setNote, "Write the Header Search icon label.");
                   return;
                 }
                 setSaving("searchicon");
@@ -3996,9 +4226,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setSearchIcon(body.line))
+                  .then((body) => {
+                    setSearchIcon(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Header Search icon label was not saved.",
@@ -4033,7 +4267,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = searchEyebrow.trim();
                 if (!usableSearchEyebrow(line)) {
-                  setNote("Write the Search eyebrow.");
+                  adminFlash(setNote, "Write the Search eyebrow.");
                   return;
                 }
                 setSaving("searcheyebrow");
@@ -4042,9 +4276,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setSearchEyebrow(body.line))
+                  .then((body) => {
+                    setSearchEyebrow(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Search eyebrow was not saved.",
@@ -4079,7 +4317,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = wishlistEyebrow.trim();
                 if (!usableWishlistEyebrow(line)) {
-                  setNote("Write the Wishlist eyebrow.");
+                  adminFlash(setNote, "Write the Wishlist eyebrow.");
                   return;
                 }
                 setSaving("wishlisteyebrow");
@@ -4088,9 +4326,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setWishlistEyebrow(body.line))
+                  .then((body) => {
+                    setWishlistEyebrow(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Wishlist eyebrow was not saved.",
@@ -4125,7 +4367,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = accountEyebrow.trim();
                 if (!usableAccountEyebrow(line)) {
-                  setNote("Write the Account eyebrow.");
+                  adminFlash(setNote, "Write the Account eyebrow.");
                   return;
                 }
                 setSaving("accounteyebrow");
@@ -4134,9 +4376,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setAccountEyebrow(body.line))
+                  .then((body) => {
+                    setAccountEyebrow(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Account eyebrow was not saved.",
@@ -4171,7 +4417,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = summaryEyebrow.trim();
                 if (!usableSummaryEyebrow(line)) {
-                  setNote("Write the Summary eyebrow.");
+                  adminFlash(setNote, "Write the Summary eyebrow.");
                   return;
                 }
                 setSaving("summaryeyebrow");
@@ -4180,9 +4426,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setSummaryEyebrow(body.line))
+                  .then((body) => {
+                    setSummaryEyebrow(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Summary eyebrow was not saved.",
@@ -4217,7 +4467,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = bagEyebrow.trim();
                 if (!usableBagEyebrow(line)) {
-                  setNote("Write the Bag eyebrow.");
+                  adminFlash(setNote, "Write the Bag eyebrow.");
                   return;
                 }
                 setSaving("bageyebrow");
@@ -4226,9 +4476,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setBagEyebrow(body.line))
+                  .then((body) => {
+                    setBagEyebrow(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Bag eyebrow was not saved.",
@@ -4263,7 +4517,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = checkoutEyebrow.trim();
                 if (!usableCheckoutEyebrow(line)) {
-                  setNote("Write the Checkout eyebrow.");
+                  adminFlash(setNote, "Write the Checkout eyebrow.");
                   return;
                 }
                 setSaving("checkouteyebrow");
@@ -4272,9 +4526,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setCheckoutEyebrow(body.line))
+                  .then((body) => {
+                    setCheckoutEyebrow(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Checkout eyebrow was not saved.",
@@ -4308,7 +4566,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = confirmationEyebrow.trim();
                 if (!usableConfirmationEyebrow(line)) {
-                  setNote("Write the Confirmation eyebrow.");
+                  adminFlash(setNote, "Write the Confirmation eyebrow.");
                   return;
                 }
                 setSaving("confirmationeyebrow");
@@ -4317,9 +4575,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setConfirmationEyebrow(body.line))
+                  .then((body) => {
+                    setConfirmationEyebrow(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Confirmation eyebrow was not saved.",
@@ -4354,7 +4616,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = skuLabel.trim();
                 if (!usableSkuLabel(line)) {
-                  setNote("Write the SKU label.");
+                  adminFlash(setNote, "Write the SKU label.");
                   return;
                 }
                 setSaving("skulabel");
@@ -4363,9 +4625,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setSkuLabel(body.line))
+                  .then((body) => {
+                    setSkuLabel(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The SKU label was not saved.",
@@ -4399,7 +4665,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = maintenanceEyebrow.trim();
                 if (!usableMaintenanceEyebrow(line)) {
-                  setNote("Write the Maintenance page eyebrow.");
+                  adminFlash(setNote, "Write the Maintenance page eyebrow.");
                   return;
                 }
                 setSaving("maintenanceeyebrow");
@@ -4408,9 +4674,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setMaintenanceEyebrow(body.line))
+                  .then((body) => {
+                    setMaintenanceEyebrow(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Maintenance page eyebrow was not saved.",
@@ -4444,7 +4714,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = notFoundEyebrow.trim();
                 if (!usableNotFoundEyebrow(line)) {
-                  setNote("Write the 404 page eyebrow.");
+                  adminFlash(setNote, "Write the 404 page eyebrow.");
                   return;
                 }
                 setSaving("notfoundeyebrow");
@@ -4453,9 +4723,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setNotFoundEyebrow(body.line))
+                  .then((body) => {
+                    setNotFoundEyebrow(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The 404 page eyebrow was not saved.",
@@ -4489,7 +4763,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = trackEyebrow.trim();
                 if (!usableTrackEyebrow(line)) {
-                  setNote("Write the Track page eyebrow.");
+                  adminFlash(setNote, "Write the Track page eyebrow.");
                   return;
                 }
                 setSaving("trackeyebrow");
@@ -4498,9 +4772,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setTrackEyebrow(body.line))
+                  .then((body) => {
+                    setTrackEyebrow(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Track page eyebrow was not saved.",
@@ -4534,7 +4812,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = sizeGuideEyebrow.trim();
                 if (!usableSizeGuideEyebrow(line)) {
-                  setNote("Write the Size guide eyebrow.");
+                  adminFlash(setNote, "Write the Size guide eyebrow.");
                   return;
                 }
                 setSaving("sizeguideeyebrow");
@@ -4543,9 +4821,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setSizeGuideEyebrow(body.line))
+                  .then((body) => {
+                    setSizeGuideEyebrow(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Size guide eyebrow was not saved.",
@@ -4579,7 +4861,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = faqEyebrow.trim();
                 if (!usableFaqEyebrow(line)) {
-                  setNote("Write the FAQ eyebrow.");
+                  adminFlash(setNote, "Write the FAQ eyebrow.");
                   return;
                 }
                 setSaving("faqeyebrow");
@@ -4588,9 +4870,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setFaqEyebrow(body.line))
+                  .then((body) => {
+                    setFaqEyebrow(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The FAQ eyebrow was not saved.",
@@ -4624,7 +4910,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = policyEyebrow.trim();
                 if (!usablePolicyEyebrow(line)) {
-                  setNote("Write the Policy page eyebrow.");
+                  adminFlash(setNote, "Write the Policy page eyebrow.");
                   return;
                 }
                 setSaving("policyeyebrow");
@@ -4633,9 +4919,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setPolicyEyebrow(body.line))
+                  .then((body) => {
+                    setPolicyEyebrow(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Policy page eyebrow was not saved.",
@@ -4669,7 +4959,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = bespokeEyebrow.trim();
                 if (!usableBespokeEyebrow(line)) {
-                  setNote("Write the Bespoke page eyebrow.");
+                  adminFlash(setNote, "Write the Bespoke page eyebrow.");
                   return;
                 }
                 setSaving("bespokeeyebrow");
@@ -4678,9 +4968,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setBespokeEyebrow(body.line))
+                  .then((body) => {
+                    setBespokeEyebrow(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Bespoke eyebrow was not saved.",
@@ -4714,7 +5008,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = shopEyebrow.trim();
                 if (!usableShopEyebrow(line)) {
-                  setNote("Write the Shop page eyebrow.");
+                  adminFlash(setNote, "Write the Shop page eyebrow.");
                   return;
                 }
                 setSaving("shopeyebrow");
@@ -4723,9 +5017,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setShopEyebrow(body.line))
+                  .then((body) => {
+                    setShopEyebrow(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Shop eyebrow was not saved.",
@@ -4759,7 +5057,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = sellers.trim();
                 if (!usableSellers(line)) {
-                  setNote("Write the best sellers eyebrow.");
+                  adminFlash(setNote, "Write the best sellers eyebrow.");
                   return;
                 }
                 setSaving("sellers");
@@ -4768,9 +5066,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setSellers(body.line))
+                  .then((body) => {
+                    setSellers(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The best sellers eyebrow was not saved.",
@@ -4804,7 +5106,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = debut.trim();
                 if (!usableDebut(line)) {
-                  setNote("Write the new arrival eyebrow.");
+                  adminFlash(setNote, "Write the new arrival eyebrow.");
                   return;
                 }
                 setSaving("debut");
@@ -4813,9 +5115,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setDebut(body.line))
+                  .then((body) => {
+                    setDebut(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The new arrival eyebrow was not saved.",
@@ -4849,7 +5155,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = abode.trim();
                 if (!usableAbode(line)) {
-                  setNote("Write the house eyebrow.");
+                  adminFlash(setNote, "Write the house eyebrow.");
                   return;
                 }
                 setSaving("abode");
@@ -4858,9 +5164,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setAbode(body.line))
+                  .then((body) => {
+                    setAbode(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The house eyebrow was not saved.",
@@ -4894,7 +5204,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = why.trim();
                 if (!usableWhy(line)) {
-                  setNote("Write the why PERIS eyebrow.");
+                  adminFlash(setNote, "Write the why PERIS eyebrow.");
                   return;
                 }
                 setSaving("why");
@@ -4903,9 +5213,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setWhy(body.line))
+                  .then((body) => {
+                    setWhy(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The why PERIS eyebrow was not saved.",
@@ -4939,7 +5253,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = social.trim();
                 if (!usableSocial(line)) {
-                  setNote("Write the Instagram eyebrow.");
+                  adminFlash(setNote, "Write the Instagram eyebrow.");
                   return;
                 }
                 setSaving("social");
@@ -4948,9 +5262,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setSocial(body.line))
+                  .then((body) => {
+                    setSocial(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Instagram eyebrow was not saved.",
@@ -4984,7 +5302,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = testimonials.trim();
                 if (!usableTestimonials(line)) {
-                  setNote("Write the Testimonials eyebrow.");
+                  adminFlash(setNote, "Write the Testimonials eyebrow.");
                   return;
                 }
                 setSaving("testimonials");
@@ -4993,9 +5311,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setTestimonials(body.line))
+                  .then((body) => {
+                    setTestimonials(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Testimonials eyebrow was not saved.",
@@ -5029,7 +5351,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = correspondence.trim();
                 if (!usableCorrespondence(line)) {
-                  setNote("Write the Correspondence eyebrow.");
+                  adminFlash(setNote, "Write the Correspondence eyebrow.");
                   return;
                 }
                 setSaving("correspondence");
@@ -5038,9 +5360,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setCorrespondence(body.line))
+                  .then((body) => {
+                    setCorrespondence(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Correspondence eyebrow was not saved.",
@@ -5074,7 +5400,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = reviewNote.trim();
                 if (!usableReviewNote(line)) {
-                  setNote("Write the sample review note.");
+                  adminFlash(setNote, "Write the sample review note.");
                   return;
                 }
                 setSaving("reviewnote");
@@ -5083,9 +5409,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setReviewNote(body.line))
+                  .then((body) => {
+                    setReviewNote(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The sample review note was not saved.",
@@ -5119,7 +5449,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = instagramLink.trim();
                 if (!usableInstagramLink(line)) {
-                  setNote("Write the Open Instagram link text.");
+                  adminFlash(setNote, "Write the Open Instagram link text.");
                   return;
                 }
                 setSaving("instagramlink");
@@ -5128,9 +5458,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setInstagramLink(body.line))
+                  .then((body) => {
+                    setInstagramLink(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Open Instagram link text was not saved.",
@@ -5164,7 +5498,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = fittingRoom.trim();
                 if (!usableFittingRoom(line)) {
-                  setNote("Write the fitting room heading.");
+                  adminFlash(setNote, "Write the fitting room heading.");
                   return;
                 }
                 setSaving("fittingroom");
@@ -5173,9 +5507,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setFittingRoom(body.line))
+                  .then((body) => {
+                    setFittingRoom(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The testimonials heading was not saved.",
@@ -5209,7 +5547,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = exploreCta.trim();
                 if (!usableExploreCta(line)) {
-                  setNote("Write the Explore Our Collections button text.");
+                  adminFlash(setNote, "Write the Explore Our Collections button text.");
                   return;
                 }
                 setSaving("explorecta");
@@ -5218,9 +5556,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setExploreCta(body.line))
+                  .then((body) => {
+                    setExploreCta(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Explore Our Collections button text was not saved.",
@@ -5254,7 +5596,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = chatCta.trim();
                 if (!usableChatCta(line)) {
-                  setNote("Write the Chat with Us on WhatsApp button text.");
+                  adminFlash(setNote, "Write the Chat with Us on WhatsApp button text.");
                   return;
                 }
                 setSaving("chatcta");
@@ -5263,9 +5605,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setChatCta(body.line))
+                  .then((body) => {
+                    setChatCta(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Chat with Us button text was not saved.",
@@ -5299,7 +5645,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = beginCta.trim();
                 if (!usableBeginCta(line)) {
-                  setNote("Write the Begin a commission link text.");
+                  adminFlash(setNote, "Write the Begin a commission link text.");
                   return;
                 }
                 setSaving("begincta");
@@ -5308,9 +5654,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setBeginCta(body.line))
+                  .then((body) => {
+                    setBeginCta(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Begin a commission link text was not saved.",
@@ -5344,7 +5694,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = viewPiece.trim();
                 if (!usableViewPiece(line)) {
-                  setNote("Write the View the piece link text.");
+                  adminFlash(setNote, "Write the View the piece link text.");
                   return;
                 }
                 setSaving("viewpiece");
@@ -5353,9 +5703,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setViewPiece(body.line))
+                  .then((body) => {
+                    setViewPiece(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The View the piece link text was not saved.",
@@ -5396,7 +5750,7 @@ export function AdminAnnouncementsPage() {
                 onClick={() => {
                   const line = value.trim();
                   if (!usableReasonIndex(line)) {
-                    setNote(`Write the ${label}.`);
+                    adminFlash(setNote, `Write the ${label}.`);
                     return;
                   }
                   setSaving(key);
@@ -5442,7 +5796,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = footerBoutique.trim();
                 if (!usableFooterBoutique(line)) {
-                  setNote("Write the Footer boutique heading.");
+                  adminFlash(setNote, "Write the Footer boutique heading.");
                   return;
                 }
                 setSaving("footboutique");
@@ -5451,9 +5805,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setFooterBoutique(body.line))
+                  .then((body) => {
+                    setFooterBoutique(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Footer boutique heading was not saved.",
@@ -5487,7 +5845,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = footerSupport.trim();
                 if (!usableFooterSupport(line)) {
-                  setNote("Write the Footer customer support heading.");
+                  adminFlash(setNote, "Write the Footer customer support heading.");
                   return;
                 }
                 setSaving("footsupport");
@@ -5496,9 +5854,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setFooterSupport(body.line))
+                  .then((body) => {
+                    setFooterSupport(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Footer customer support heading was not saved.",
@@ -5532,7 +5894,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = footerQuickLinks.trim();
                 if (!usableFooterQuickLinks(line)) {
-                  setNote("Write the Footer quick links heading.");
+                  adminFlash(setNote, "Write the Footer quick links heading.");
                   return;
                 }
                 setSaving("footquick");
@@ -5541,9 +5903,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setFooterQuickLinks(body.line))
+                  .then((body) => {
+                    setFooterQuickLinks(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Footer quick links heading was not saved.",
@@ -5577,7 +5943,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = footerError.trim();
                 if (!usableFooterError(line)) {
-                  setNote("Write the Footer email error.");
+                  adminFlash(setNote, "Write the Footer email error.");
                   return;
                 }
                 setSaving("footerr");
@@ -5586,9 +5952,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setFooterError(body.line))
+                  .then((body) => {
+                    setFooterError(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Footer email error was not saved.",
@@ -5622,7 +5992,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = footerListMessage.trim();
                 if (!usableFooterListMessage(line)) {
-                  setNote("Write the Footer list message.");
+                  adminFlash(setNote, "Write the Footer list message.");
                   return;
                 }
                 setSaving("footlist");
@@ -5631,9 +6001,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setFooterListMessage(body.line))
+                  .then((body) => {
+                    setFooterListMessage(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Footer list message was not saved.",
@@ -5667,7 +6041,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = footerSubscribe.trim();
                 if (!usableFooterSubscribe(line)) {
-                  setNote("Write the Footer subscribe button.");
+                  adminFlash(setNote, "Write the Footer subscribe button.");
                   return;
                 }
                 setSaving("footsub");
@@ -5676,9 +6050,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setFooterSubscribe(body.line))
+                  .then((body) => {
+                    setFooterSubscribe(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Footer subscribe button was not saved.",
@@ -5712,7 +6090,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = footerEmail.trim();
                 if (!usableFooterEmail(line)) {
-                  setNote("Write the Footer email placeholder.");
+                  adminFlash(setNote, "Write the Footer email placeholder.");
                   return;
                 }
                 setSaving("footemail");
@@ -5721,9 +6099,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setFooterEmail(body.line))
+                  .then((body) => {
+                    setFooterEmail(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Footer email placeholder was not saved.",
@@ -5757,7 +6139,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = footerNewsletter.trim();
                 if (!usableFooterNewsletter(line)) {
-                  setNote("Write the Footer newsletter heading.");
+                  adminFlash(setNote, "Write the Footer newsletter heading.");
                   return;
                 }
                 setSaving("footnews");
@@ -5766,9 +6148,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setFooterNewsletter(body.line))
+                  .then((body) => {
+                    setFooterNewsletter(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Footer newsletter heading was not saved.",
@@ -5802,7 +6188,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = emailError.trim();
                 if (!usableEmailError(line)) {
-                  setNote("Write the Newsletter email error.");
+                  adminFlash(setNote, "Write the Newsletter email error.");
                   return;
                 }
                 setSaving("emailerr");
@@ -5811,9 +6197,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setEmailError(body.line))
+                  .then((body) => {
+                    setEmailError(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Newsletter email error was not saved.",
@@ -5847,7 +6237,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = listMessage.trim();
                 if (!usableListMessage(line)) {
-                  setNote("Write the Newsletter list message.");
+                  adminFlash(setNote, "Write the Newsletter list message.");
                   return;
                 }
                 setSaving("listmsg");
@@ -5856,9 +6246,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setListMessage(body.line))
+                  .then((body) => {
+                    setListMessage(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Newsletter list message was not saved.",
@@ -5892,7 +6286,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = subscribeButton.trim();
                 if (!usableSubscribeButton(line)) {
-                  setNote("Write the Newsletter subscribe button.");
+                  adminFlash(setNote, "Write the Newsletter subscribe button.");
                   return;
                 }
                 setSaving("subscribebtn");
@@ -5901,9 +6295,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setSubscribeButton(body.line))
+                  .then((body) => {
+                    setSubscribeButton(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Newsletter subscribe button was not saved.",
@@ -5937,7 +6335,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = emailLabel.trim();
                 if (!usableEmailLabel(line)) {
-                  setNote("Write the Newsletter email label.");
+                  adminFlash(setNote, "Write the Newsletter email label.");
                   return;
                 }
                 setSaving("emaillabel");
@@ -5946,9 +6344,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setEmailLabel(body.line))
+                  .then((body) => {
+                    setEmailLabel(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Newsletter email label was not saved.",
@@ -5982,7 +6384,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = readStory.trim();
                 if (!usableReadStory(line)) {
-                  setNote("Write the Read the story link text.");
+                  adminFlash(setNote, "Write the Read the story link text.");
                   return;
                 }
                 setSaving("readstory");
@@ -5991,9 +6393,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setReadStory(body.line))
+                  .then((body) => {
+                    setReadStory(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The Read the story link text was not saved.",
@@ -6027,7 +6433,7 @@ export function AdminAnnouncementsPage() {
               onClick={() => {
                 const line = viewEdit.trim();
                 if (!usableViewEdit(line)) {
-                  setNote("Write the View the edit link text.");
+                  adminFlash(setNote, "Write the View the edit link text.");
                   return;
                 }
                 setSaving("viewedit");
@@ -6036,9 +6442,13 @@ export function AdminAnnouncementsPage() {
                   method: "POST",
                   body: JSON.stringify({ line }),
                 })
-                  .then((body) => setViewEdit(body.line))
+                  .then((body) => {
+                    setViewEdit(body.line);
+                    adminFlash(setNote, `Saved: ${body.line}`);
+                  })
                   .catch((error: unknown) =>
-                    setNote(
+                    adminFlash(
+                      setNote,
                       error instanceof Error
                         ? error.message
                         : "The View the edit link text was not saved.",
