@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ImageUploadField } from "@/components/ImageUploadField";
+import { adminFlash } from "@/lib/adminFlash";
 import { useSeo } from "@/lib/seo";
 import { AdminChrome } from "@/pages/AdminPage";
 import { staffFetch, useStaffSession } from "@/store/useStaffSession";
@@ -57,6 +59,7 @@ const emptySettings: StoreSettings = {
 
 export function AdminSettingsPage() {
   const user = useStaffSession((state) => state.user);
+  const queryClient = useQueryClient();
   const [settings, setSettings] = useState<StoreSettings>(emptySettings);
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
@@ -94,10 +97,13 @@ export function AdminSettingsPage() {
     })
       .then((body) => {
         setSettings({ ...emptySettings, ...body.settings });
-        setNote(message);
+        void queryClient.invalidateQueries({ queryKey: ["storefront-settings"] });
+        void queryClient.invalidateQueries({ queryKey: ["site-line"] });
+        adminFlash(setNote, message);
       })
       .catch((error: unknown) =>
-        setNote(
+        adminFlash(
+          setNote,
           error instanceof Error
             ? error.message
             : "The store settings were not saved.",
@@ -116,7 +122,11 @@ export function AdminSettingsPage() {
           boutique and the shop read the same numbers.
         </p>
       </header>
-      {note ? <p className="notice">{note}</p> : null}
+      {note ? (
+        <p className="notice" role="alert" data-admin-flash>
+          {note}
+        </p>
+      ) : null}
       <div className="stack-form" style={{ maxWidth: 980 }}>
         <div className="two-col-grid">
           <label className="field">
@@ -132,11 +142,12 @@ export function AdminSettingsPage() {
               kind="brand"
               className="image-upload--logo"
               value={settings.logo}
-              onChange={(url) => updateField("logo", url)}
+              onChange={(url) => {
+                const next = { ...settings, logo: url };
+                setSettings(next);
+                saveSettings(next, "Logo saved.");
+              }}
             />
-            <p className="notice" style={{ marginTop: 8 }}>
-              Upload a logo image, then save settings.
-            </p>
           </div>
           <ImageUploadField
             label="Homepage hero"
@@ -315,7 +326,11 @@ export function AdminSettingsPage() {
           </label>
         </div>
 
-        {note ? <p className="notice">{note}</p> : null}
+        {note ? (
+          <p className="notice" role="alert" data-admin-flash>
+            {note}
+          </p>
+        ) : null}
         <button
           type="button"
           className="btn btn-fill"

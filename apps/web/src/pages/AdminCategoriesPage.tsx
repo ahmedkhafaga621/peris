@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ImageUploadField } from "@/components/ImageUploadField";
 import { TrilingualFields } from "@/components/TrilingualFields";
 import { collections } from "@/data/catalog";
@@ -36,6 +37,7 @@ const collectionImage = new Map<string, string>(
 
 export function AdminCategoriesPage() {
   const user = useStaffSession((state) => state.user);
+  const queryClient = useQueryClient();
   const [categories, setCategories] = useState<DeskCollection[]>([]);
   const [fields, setFields] = useState<Record<string, DraftFields>>({});
   const [newName, setNewName] = useState("");
@@ -363,7 +365,13 @@ export function AdminCategoriesPage() {
                               item.id === body.category.id ? body.category : item,
                             ),
                           );
-                          adminFlash(setNote, "Homepage tile saved.");
+                          void queryClient.invalidateQueries({
+                            queryKey: ["categories"],
+                          });
+                          adminFlash(
+                            setNote,
+                            `Homepage tile saved for ${body.category.name}.`,
+                          );
                         })
                         .catch((error: unknown) =>
                         adminFlash(

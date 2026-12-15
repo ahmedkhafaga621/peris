@@ -143,7 +143,9 @@ export function useFabrics() {
     queryKey: ["fabrics"],
     queryFn: fetchFabrics,
     retry: 1,
-    staleTime: 30_000,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchOnMount: "always",
   });
   const rows = query.data ?? [];
   return rows.map((fabric) => ({

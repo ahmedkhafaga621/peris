@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { staffFetch } from "@/store/useStaffSession";
 
 type ImageUploadFieldProps = {
@@ -22,15 +22,24 @@ export function ImageUploadField({
 }: ImageUploadFieldProps) {
   const [pending, setPending] = useState(false);
   const [note, setNote] = useState("");
+  const [preview, setPreview] = useState(value);
+
+  useEffect(() => {
+    setPreview(value);
+  }, [value]);
 
   async function onFile(file: File | null) {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      setNote("Choose a JPEG, PNG, WebP, or GIF image.");
+      const message = "Choose a JPEG, PNG, WebP, or GIF image.";
+      setNote(message);
+      window.alert(message);
       return;
     }
     if (file.size > maxBytes) {
-      setNote("Keep the image under 6 MB.");
+      const message = "Keep the image under 6 MB.";
+      setNote(message);
+      window.alert(message);
       return;
     }
     setPending(true);
@@ -46,9 +55,13 @@ export function ImageUploadField({
           data,
         }),
       });
+      setPreview(body.url);
       onChange(body.url);
     } catch (error: unknown) {
-      setNote(error instanceof Error ? error.message : "The image was not uploaded.");
+      const message =
+        error instanceof Error ? error.message : "The image was not uploaded.";
+      setNote(message);
+      window.alert(message);
     } finally {
       setPending(false);
     }
@@ -57,8 +70,13 @@ export function ImageUploadField({
   return (
     <label className={`field image-upload ${className}`.trim()}>
       <span>{label}</span>
-      {value ? (
-        <img className="image-upload__preview" src={value} alt="" />
+      {preview ? (
+        <img
+          key={preview}
+          className="image-upload__preview"
+          src={preview}
+          alt=""
+        />
       ) : (
         <div className="image-upload__empty">No image yet</div>
       )}
@@ -66,7 +84,7 @@ export function ImageUploadField({
         type="file"
         accept="image/jpeg,image/png,image/webp,image/gif"
         disabled={pending}
-        required={required && !value}
+        required={required && !preview}
         onChange={(event) => {
           const file = event.target.files?.[0] ?? null;
           event.target.value = "";
@@ -74,7 +92,11 @@ export function ImageUploadField({
         }}
       />
       {pending ? <small className="field-error">Uploading…</small> : null}
-      {note ? <small className="field-error">{note}</small> : null}
+      {note ? (
+        <small className="field-error" role="alert">
+          {note}
+        </small>
+      ) : null}
     </label>
   );
 }

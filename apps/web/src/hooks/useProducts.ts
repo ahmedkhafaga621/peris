@@ -38,7 +38,9 @@ export function useProductsQuery() {
     // No hardcoded placeholder — that painted the house catalog first, then
     // swapped to the live API and made the homepage look like it loaded twice.
     retry: 1,
-    staleTime: 60_000,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchOnMount: "always",
   });
 }
 

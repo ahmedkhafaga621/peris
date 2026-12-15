@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ImageUploadField } from "@/components/ImageUploadField";
+import { adminFlash } from "@/lib/adminFlash";
 import { useSeo } from "@/lib/seo";
 import { AdminChrome } from "@/pages/AdminPage";
 import { staffFetch, useStaffSession } from "@/store/useStaffSession";
@@ -14,6 +16,7 @@ type DeskFabric = {
 
 export function AdminFabricsPage() {
   const user = useStaffSession((state) => state.user);
+  const queryClient = useQueryClient();
   const [fabrics, setFabrics] = useState<DeskFabric[]>([]);
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
@@ -51,7 +54,11 @@ export function AdminFabricsPage() {
           Each photograph is the homepage cloth tile. A hidden fabric leaves the bespoke fabric step. The fabric line on each piece stays as it is.
         </p>
       </header>
-      {note ? <p className="notice">{note}</p> : null}
+      {note ? (
+        <p className="notice" role="alert" data-admin-flash>
+          {note}
+        </p>
+      ) : null}
       <section className="admin-create">
         <h2>Add a fabric</h2>
         <form
@@ -122,10 +129,17 @@ export function AdminFabricsPage() {
                               item.id === body.fabric.id ? body.fabric : item,
                             ),
                           );
-                          setNote(`${body.fabric.name} photograph saved.`);
+                          void queryClient.invalidateQueries({
+                            queryKey: ["fabrics"],
+                          });
+                          adminFlash(
+                            setNote,
+                            `${body.fabric.name} photograph saved.`,
+                          );
                         })
                         .catch((error: unknown) =>
-                          setNote(
+                          adminFlash(
+                            setNote,
                             error instanceof Error
                               ? error.message
                               : "The photograph was not saved.",

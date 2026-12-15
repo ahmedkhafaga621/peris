@@ -73,7 +73,9 @@ export function useCategoriesQuery() {
     queryFn: fetchCategories,
     // Avoid flashing house collection visuals before the live API answers.
     retry: 1,
-    staleTime: 60_000,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchOnMount: "always",
   });
 }
 

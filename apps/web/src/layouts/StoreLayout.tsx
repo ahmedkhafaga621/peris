@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Outlet, useLocation } from "react-router-dom";
 import { useMaintenance } from "@/hooks/useMaintenance";
 import { useNotices } from "@/hooks/useNotices";
@@ -45,11 +46,30 @@ const pendingStorefrontSettings: StorefrontSettings = {
   locationsImage: "",
 };
 
+async function fetchStorefrontSettings(): Promise<StorefrontSettings> {
+  const response = await fetch("/api/v1/storefront-settings");
+  if (!response.ok) throw new Error("Store settings are unavailable.");
+  const body = (await response.json()) as { settings: StorefrontSettings };
+  return { ...defaultStorefrontSettings, ...body.settings };
+}
+
 export function StoreLayout() {
   const t = useT();
   const location = useLocation();
   const [quickView, setQuickView] = useState<Product | null>(null);
-  const [settings, setSettings] = useState(pendingStorefrontSettings);
+  const settingsQuery = useQuery({
+    queryKey: ["storefront-settings"],
+    queryFn: fetchStorefrontSettings,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchOnMount: "always",
+    placeholderData: pendingStorefrontSettings,
+  });
+  const settings =
+    settingsQuery.data ??
+    (settingsQuery.isError
+      ? defaultStorefrontSettings
+      : pendingStorefrontSettings);
   const notices = useNotices();
   const closed = useMaintenance();
 
@@ -68,29 +88,6 @@ export function StoreLayout() {
     }
     document.addEventListener("focusin", pinTop);
     return () => document.removeEventListener("focusin", pinTop);
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    void fetch("/api/v1/storefront-settings")
-      .then((response) => {
-        if (!response.ok) throw new Error("Store settings are unavailable.");
-        return response.json() as Promise<{ settings: StorefrontSettings }>;
-      })
-      .then((body) => {
-        if (active) {
-          setSettings({ ...defaultStorefrontSettings, ...body.settings });
-        }
-      })
-      .catch(() => {
-        // Offline / API down — house media is better than an empty shell.
-        if (active) setSettings(defaultStorefrontSettings);
-      });
-    return () => {
-      active = false;
-    };
-    // Load once per session — refetching on every route change re-applied
-    // settings and made the shell look like it reloaded.
   }, []);
 
   useEffect(() => {

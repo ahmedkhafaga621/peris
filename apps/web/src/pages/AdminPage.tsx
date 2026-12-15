@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { formatAed } from "@peris/shared";
 import { ImageUploadField } from "@/components/ImageUploadField";
 import { TrilingualFields } from "@/components/TrilingualFields";
@@ -792,6 +793,7 @@ const emptyPieceForm = {
 
 export function AdminProductsPage() {
   const user = useStaffSession((state) => state.user);
+  const queryClient = useQueryClient();
   const [products, setProducts] = useState<StaffProduct[]>([]);
   const [deskColors, setDeskColors] = useState<DeskColor[]>([]);
   const [deskFabrics, setDeskFabrics] = useState<DeskFabric[]>([]);
@@ -859,6 +861,7 @@ export function AdminProductsPage() {
     setProducts((current) =>
       current.map((item) => (item.id === product.id ? product : item)),
     );
+    void queryClient.invalidateQueries({ queryKey: ["products"] });
   }
 
   return (
@@ -1327,7 +1330,42 @@ export function AdminProductsPage() {
                   <div className="admin-create-grid" style={{ marginTop: 12 }}>
                     {(product.images ?? []).map((image) => (
                       <div key={image.id} className="field">
-                        <img src={image.url} alt="" className="image-upload__preview" />
+                        <ImageUploadField
+                          label="Replace photograph"
+                          kind="product"
+                          value={image.url}
+                          onChange={(url) => {
+                            setSaving(`${product.id}:img:${image.id}`);
+                            setNote("");
+                            void staffFetch<{ product: StaffProduct }>(
+                              `/api/v1/admin/products/${encodeURIComponent(product.id)}/image`,
+                              {
+                                method: "POST",
+                                body: JSON.stringify({
+                                  url,
+                                  imageId: image.id,
+                                  colorName: image.colorName ?? null,
+                                }),
+                              },
+                            )
+                              .then((body) => {
+                                patchProduct(body.product);
+                                adminFlash(
+                                  setNote,
+                                  `Photograph updated on ${body.product.name}.`,
+                                );
+                              })
+                              .catch((error: unknown) =>
+                                adminFlash(
+                                  setNote,
+                                  error instanceof Error
+                                    ? error.message
+                                    : "The photograph was not updated.",
+                                ),
+                              )
+                              .finally(() => setSaving(""));
+                          }}
+                        />
                         <label className="field">
                           <span>Color for this photo</span>
                           <select
@@ -1348,9 +1386,18 @@ export function AdminProductsPage() {
                                   }),
                                 },
                               )
-                                .then((body) => patchProduct(body.product))
+                                .then((body) => {
+                                  patchProduct(body.product);
+                                  adminFlash(
+                                    setNote,
+                                    colorName
+                                      ? `Photograph tagged ${colorName} on ${body.product.name}.`
+                                      : `Photograph set as shared on ${body.product.name}.`,
+                                  );
+                                })
                                 .catch((error: unknown) =>
-                                  setNote(
+                                  adminFlash(
+                                    setNote,
                                     error instanceof Error
                                       ? error.message
                                       : "The photograph was not updated.",
@@ -1378,9 +1425,16 @@ export function AdminProductsPage() {
                               `/api/v1/admin/products/${encodeURIComponent(product.id)}/images/${encodeURIComponent(image.id)}`,
                               { method: "DELETE" },
                             )
-                              .then((body) => patchProduct(body.product))
+                              .then((body) => {
+                                patchProduct(body.product);
+                                adminFlash(
+                                  setNote,
+                                  `Photograph removed from ${body.product.name}.`,
+                                );
+                              })
                               .catch((error: unknown) =>
-                                setNote(
+                                adminFlash(
+                                  setNote,
                                   error instanceof Error
                                     ? error.message
                                     : "The photograph was not removed.",
@@ -1410,9 +1464,16 @@ export function AdminProductsPage() {
                             }),
                           },
                         )
-                          .then((body) => patchProduct(body.product))
+                          .then((body) => {
+                            patchProduct(body.product);
+                            adminFlash(
+                              setNote,
+                              `Photograph added to ${body.product.name}.`,
+                            );
+                          })
                           .catch((error: unknown) =>
-                            setNote(
+                            adminFlash(
+                              setNote,
                               error instanceof Error
                                 ? error.message
                                 : "The photograph was not saved.",
