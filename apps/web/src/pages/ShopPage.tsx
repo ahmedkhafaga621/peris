@@ -169,7 +169,7 @@ export function ShopPage({ mode = "all" }: { mode?: "all" | "new" | "collection"
           ) : list.length === 0 ? (
             <p className="shop-empty">{t("shop.empty")}</p>
           ) : null}
-          <div className="product-grid">
+          <div className={mode === "all" ? "product-grid product-grid--three" : "product-grid"}>
             {list.map((product) => (
               <ProductCard key={product.id} product={product} onQuickView={openQuickView} />
             ))}

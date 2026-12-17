@@ -7,6 +7,12 @@ export const site = {
   instagramHandle: "@peris_uae",
   facebook: "https://www.facebook.com/perisdubai",
   maps: "https://maps.app.goo.gl/YdjuY6Nqnad2rpD36",
+  mapsPin: {
+    lat: 25.2785689,
+    lng: 55.3464382,
+    name: "LAMASAT JAWHAREYA LADIES TAILORING L.L.C",
+    cid: "4142052023072766870",
+  },
   address: "Boutique M01, 3 Floor, Abu Hail Center, Dubai, United Arab Emirates.",
   hours: "Daily from 10:00 AM to 10:00 PM.",
   announcement: "The boutique is open daily, 10:00 AM – 10:00 PM",
@@ -562,6 +568,10 @@ export function usableFooterBoutique(line: string) {
 
 export function usableReasonIndex(line: string) {
   return line.length >= 1 && line.length <= 6 && /^[A-Za-z0-9][A-Za-z0-9 .-]*$/.test(line) && !/[\r\n]/.test(line);
+}
+
+export function mapsEmbedSrc() {
+  return `https://maps.google.com/maps?cid=${site.mapsPin.cid}&z=17&output=embed`;
 }
 
 export function usableMaps(line: string) {

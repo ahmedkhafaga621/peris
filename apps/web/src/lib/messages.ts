@@ -358,6 +358,8 @@ const en: Dict = {
   "home.expandSellers": "Expand best sellers",
   "home.scrollSellersUp": "Scroll best sellers up",
   "home.scrollSellersDown": "Scroll best sellers down",
+  "home.fabricPrev": "Previous fabrics",
+  "home.fabricNext": "Next fabrics",
   "home.locationsAlt": "The PERIS boutique interior",
   "home.seoDescription":
     "Welcome to PERIS, where the rich heritage of the Khaleeji Abaya meets contemporary sophistication.",
@@ -733,6 +735,8 @@ const ar: Dict = {
   "home.expandSellers": "توسيع الأكثر مبيعاً",
   "home.scrollSellersUp": "تمرير الأكثر مبيعاً لأعلى",
   "home.scrollSellersDown": "تمرير الأكثر مبيعاً لأسفل",
+  "home.fabricPrev": "الأقمشة السابقة",
+  "home.fabricNext": "الأقمشة التالية",
   "home.locationsAlt": "داخل بوتيك بيريس",
   "home.seoDescription":
     "مرحباً بكم في بيريس، حيث يلتقي تراث العباءة الخليجية بالرقي المعاصر.",
@@ -1110,6 +1114,8 @@ const ru: Dict = {
   "home.expandSellers": "Развернуть бестселлеры",
   "home.scrollSellersUp": "Прокрутить бестселлеры вверх",
   "home.scrollSellersDown": "Прокрутить бестселлеры вниз",
+  "home.fabricPrev": "Предыдущие ткани",
+  "home.fabricNext": "Следующие ткани",
   "home.locationsAlt": "Интерьер бутика PERIS",
   "home.seoDescription":
     "Добро пожаловать в PERIS, где наследие халиджийской абаи встречается с современной изысканностью.",

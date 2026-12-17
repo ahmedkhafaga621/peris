@@ -3,7 +3,7 @@ import { Link, useOutletContext } from "react-router-dom";
 import { formatAed } from "@peris/shared";
 import { MediaImg } from "@/components/MediaImg";
 import { useCategories } from "@/hooks/useCategories";
-import { useFabrics } from "@/hooks/useFabrics";
+import { useFabrics, type HouseFabric } from "@/hooks/useFabrics";
 import { useProducts } from "@/hooks/useProducts";
 import { useReviews } from "@/hooks/useReviews";
 import { useHeroAlt } from "@/hooks/useHeroAlt";
@@ -50,7 +50,7 @@ import { useHours } from "@/hooks/useHours";
 import { useMaps } from "@/hooks/useMaps";
 import { useWhatsApp } from "@/hooks/useWhatsApp";
 import { usePhone } from "@/hooks/usePhone";
-import { whatsappHref } from "@/data/site";
+import { mapsEmbedSrc, whatsappHref } from "@/data/site";
 import { subscribeToNotes } from "@/lib/newsletter";
 import { useSeo } from "@/lib/seo";
 import { pickLocalizedField, useLocale, useT } from "@/lib/locale";
@@ -260,7 +260,7 @@ export function HomePage() {
               {viewEdit}
             </Link>
           </div>
-          <div className="product-grid">
+          <div className="product-grid product-grid--three">
             {gridItems.map((product) => (
               <ProductCard
                 key={product.id}
@@ -324,29 +324,7 @@ export function HomePage() {
                 <hr className="home-heading-line home-heading-line--center" />
               </div>
             </div>
-            <div className="circle-grid circle-grid--fabrics">
-              {fabrics.map((fabric, index) => (
-                <Link
-                  key={fabric.name}
-                  to="/bespoke"
-                  className="circle-tile"
-                  style={{ "--i": index } as CSSProperties}
-                >
-                  <span className="circle-tile__media">
-                    {fabric.imageUrl ? (
-                      <MediaImg
-                        src={fabric.imageUrl}
-                        fallback="/media/fabric-nida.jpg"
-                        alt=""
-                      />
-                    ) : (
-                      <span className="circle-tile__plain" />
-                    )}
-                  </span>
-                  <span className="circle-tile__label">{fabric.name}</span>
-                </Link>
-              ))}
-            </div>
+            <FabricSlider fabrics={fabrics} />
           </div>
         </section>
       ) : null}
@@ -478,9 +456,9 @@ export function HomePage() {
               <div className="home-locations__map">
                 <iframe
                   title={t("home.mapsTitle")}
-                  src={`https://www.google.com/maps?q=${encodeURIComponent(address)}&z=16&output=embed`}
+                  src={mapsEmbedSrc()}
                   loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
+                  referrerPolicy="strict-origin-when-cross-origin"
                   allowFullScreen
                 />
               </div>
@@ -543,6 +521,196 @@ export function HomePage() {
       <section className="section" style={{ paddingTop: 0 }} data-reveal>
         <NewsletterBand />
       </section>
+    </div>
+  );
+}
+
+function FabricSlider({ fabrics }: { fabrics: HouseFabric[] }) {
+  const t = useT();
+  const trackRef = useRef<HTMLDivElement>(null);
+  const pausedRef = useRef(false);
+  const hoverRef = useRef(false);
+  const jumpingRef = useRef(false);
+  const settleRef = useRef(0);
+  const infinite = fabrics.length > 1;
+  const slides = infinite ? [0, 1, 2].flatMap((copy) =>
+    fabrics.map((fabric, index) => ({ fabric, index, copy })),
+  ) : fabrics.map((fabric, index) => ({ fabric, index, copy: 1 }));
+  const [scrollable, setScrollable] = useState(false);
+
+  function loopWidth(node: HTMLDivElement) {
+    return infinite ? node.scrollWidth / 3 : 0;
+  }
+
+  function jumpTo(node: HTMLDivElement, left: number) {
+    jumpingRef.current = true;
+    const snap = node.style.scrollSnapType;
+    const behavior = node.style.scrollBehavior;
+    node.style.scrollSnapType = "none";
+    node.style.scrollBehavior = "auto";
+    node.scrollLeft = left;
+    requestAnimationFrame(() => {
+      node.style.scrollSnapType = snap;
+      node.style.scrollBehavior = behavior;
+      jumpingRef.current = false;
+    });
+  }
+
+  function placeAtMiddle() {
+    const node = trackRef.current;
+    if (!node || !infinite) return;
+    const loop = loopWidth(node);
+    if (loop <= 0) return;
+    const rtl = document.documentElement.dir === "rtl";
+    jumpTo(node, rtl ? -loop : loop);
+  }
+
+  function normalizeLoop() {
+    const node = trackRef.current;
+    if (!node || !infinite || jumpingRef.current) return;
+    const loop = loopWidth(node);
+    if (loop <= 0) return;
+    const rtl = document.documentElement.dir === "rtl";
+    const left = node.scrollLeft;
+    if (!rtl) {
+      if (left < loop - 2) jumpTo(node, left + loop);
+      else if (left > loop * 2 + 2) jumpTo(node, left - loop);
+      return;
+    }
+    if (left > -loop + 2) jumpTo(node, left - loop);
+    else if (left < -loop * 2 - 2) jumpTo(node, left + loop);
+  }
+
+  function syncScrollState() {
+    const node = trackRef.current;
+    if (!node) return;
+    setScrollable(infinite || node.scrollWidth - node.clientWidth > 8);
+  }
+
+  function scrollByTile(direction: 1 | -1) {
+    const node = trackRef.current;
+    if (!node) return;
+    const tile = node.querySelector<HTMLElement>(".circle-tile");
+    const gap = Number.parseFloat(getComputedStyle(node).gap || "0") || 0;
+    const amount = (tile?.getBoundingClientRect().width ?? 220) + gap;
+    const rtl = document.documentElement.dir === "rtl";
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    node.scrollBy({
+      left: (rtl ? -direction : direction) * amount,
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  }
+
+  useEffect(() => {
+    syncScrollState();
+    placeAtMiddle();
+    const node = trackRef.current;
+    if (!node) return;
+    const onScroll = () => {
+      syncScrollState();
+      window.clearTimeout(settleRef.current);
+      settleRef.current = window.setTimeout(normalizeLoop, 160);
+    };
+    const onScrollEnd = () => normalizeLoop();
+    const onResize = () => {
+      syncScrollState();
+      placeAtMiddle();
+    };
+    node.addEventListener("scroll", onScroll, { passive: true });
+    node.addEventListener("scrollend", onScrollEnd);
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.clearTimeout(settleRef.current);
+      node.removeEventListener("scroll", onScroll);
+      node.removeEventListener("scrollend", onScrollEnd);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [fabrics.length, infinite]);
+
+  useEffect(() => {
+    if (!scrollable) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setInterval(() => {
+      if (pausedRef.current || document.hidden) return;
+      scrollByTile(1);
+    }, 3600);
+    return () => window.clearInterval(id);
+  }, [scrollable, fabrics.length]);
+
+  function pause() {
+    pausedRef.current = true;
+  }
+
+  function resume() {
+    if (!hoverRef.current) pausedRef.current = false;
+  }
+
+  return (
+    <div
+      className={`fabric-slider${scrollable ? " is-scrollable" : ""}`}
+      onMouseEnter={() => {
+        hoverRef.current = true;
+        pause();
+      }}
+      onMouseLeave={() => {
+        hoverRef.current = false;
+        resume();
+      }}
+      onFocusCapture={pause}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          resume();
+        }
+      }}
+      onPointerDown={pause}
+      onPointerUp={resume}
+    >
+      <button
+        type="button"
+        className="fabric-slider__btn"
+        aria-label={t("home.fabricPrev")}
+        onClick={() => scrollByTile(-1)}
+      >
+        ‹
+      </button>
+      <div className="fabric-slider__track" ref={trackRef}>
+        {slides.map(({ fabric, index, copy }) => {
+          const clone = copy !== 1;
+          return (
+            <Link
+              key={`${copy}-${fabric.name}-${index}`}
+              to="/bespoke"
+              className="circle-tile"
+              style={{ "--i": index } as CSSProperties}
+              aria-hidden={clone || undefined}
+              tabIndex={clone ? -1 : undefined}
+            >
+              <span className="circle-tile__media">
+                {fabric.imageUrl ? (
+                  <MediaImg
+                    src={fabric.imageUrl}
+                    fallback="/media/fabric-nida.jpg"
+                    alt=""
+                  />
+                ) : (
+                  <span className="circle-tile__plain" />
+                )}
+              </span>
+              <span className="circle-tile__label">{fabric.name}</span>
+            </Link>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        className="fabric-slider__btn"
+        aria-label={t("home.fabricNext")}
+        onClick={() => scrollByTile(1)}
+      >
+        ›
+      </button>
     </div>
   );
 }
